@@ -1,28 +1,21 @@
 package com.example.client;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 
 public class TemplateModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        // 1. Регистрируем HUD
-        HudRenderer.register();
-
-        // 2. Регистрируем команду /nosuf
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("nosuf").executes(context -> {
+        // Перехватываем отправку сообщений до отправки на сервер
+        ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
+            if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
-                if (client.player != null) {
-                    client.player.sendSystemMessage(
-                        Component.literal("§aOptiCore: HUD активирован!")
-                    );
-                }
-                return 1;
-            }));
+                client.execute(() -> client.setScreen(new ClickGuiScreen()));
+                // Блокируем отправку на сервер — в чат ничего не попадёт
+                return false;
+            }
+            return true;
         });
     }
 }
