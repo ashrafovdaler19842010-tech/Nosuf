@@ -7,7 +7,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public class TemplateModClient implements ClientModInitializer {
-
     @Override
     public void onInitializeClient() {
         // 1. Регистрируем HUD
@@ -18,8 +17,8 @@ public class TemplateModClient implements ClientModInitializer {
             dispatcher.register(ClientCommands.literal("nosuf").executes(context -> {
                 Minecraft client = Minecraft.getInstance();
                 if (client.player != null) {
-                    client.player.displayClientMessage(
-                        Component.literal("§aOptiCore: HUD активирован!"), false
+                    client.player.sendSystemMessage(
+                        Component.literal("§aOptiCore: HUD активирован!")
                     );
                 }
                 return 1;
