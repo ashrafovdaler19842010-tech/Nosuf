@@ -1,249 +1,406 @@
 package com.example.client;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class ClickGuiScreen extends Screen {
-    // Позиция и масштаб сохраняются между открытиями меню
-    private static double guiX = -1;
-    private static double guiY = -1;
-    private static float guiScale = 1.0f;
 
-    private boolean dragging = false;
-    private double dragOffsetX, dragOffsetY;
+private static float savedX = -1;
+private static float savedY = -1;
+private static float scale = 1.0f;
+private static int themeIndex = 0;
+private static Category selectedCategory = Category.COMBAT;
+private static final List<VisualModule> MODULES = new ArrayList<>();
 
-    private Category selectedCategory = Category.COMBAT;
-    private String searchQuery = "";
-    private final List<ModuleItem> modules = new ArrayList<>();
+static {
+    MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
+    MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
+    MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
+    MODULES.add(new VisualModule("Watermark", "Отображает логотип клиента и FPS в углу", Category.HUD, true));
+}
 
-    public enum Category {
-        COMBAT("Combat"),
-        MOVEMENT("Movement"),
-        RENDER("Render"),
-        HUD("Hud");
+private static final Theme[] THEMES = {
+    new Theme("Красный",    0xFFFF4D4D, 0x33FF4D4D, 0xE6141417, 0xF00F0F12),
+    new Theme("Оранжевый",  0xFFFF8C24, 0x33FF8C24, 0xE6161311, 0xF0110E0C),
+    new Theme("Синий",      0xFF3B82F6, 0x333B82F6, 0xE611141B, 0xF00C0F14),
+    new Theme("Белый",      0xFFF4F4F5, 0x26FFFFFF, 0xE6151517, 0xF0101012),
+    new Theme("Изумрудный", 0xFF10B981, 0x3310B981, 0xE6111715, 0xF00C1210),
+    new Theme("Фиолетовый", 0xFFA855F7, 0x33A855F7, 0xE616121B, 0xF0110D15),
+    new Theme("Розовый",    0xFFEC4899, 0x33EC4899, 0xE6181216, 0xF0130D11),
+    new Theme("Золотой",    0xFFEAB308, 0x33EAB308, 0xE6171510, 0xF012100B),
+    new Theme("Мятный",     0xFF06B6D4, 0x3306B6D4, 0xE6101618, 0xF00B1113),
+    new Theme("Бордовый",   0xFFE11D48, 0x33E11D48, 0xE6181113, 0xF0130C0E)
+};
 
-        public final String title;
-        Category(String title) { this.title = title; }
+private static final int BASE_WIDTH = 440;
+private static final int BASE_HEIGHT = 270;
+private static final int SIDEBAR_WIDTH = 115;
+
+private float guiX;
+private float guiY;
+private boolean dragging = false;
+private double dragOffsetX;
+private double dragOffsetY;
+
+private String searchQuery = "";
+private boolean searchFocused = false;
+private long openTimeMs;
+
+public ClickGuiScreen() {
+    super(Component.literal("Nosuf ClickGUI"));
+}
+
+@Override
+protected void init() {
+    super.init();
+    this.openTimeMs = System.currentTimeMillis();
+
+    if (savedX < 0 || savedY < 0) {
+        savedX = (this.width - BASE_WIDTH * scale) / 2f;
+        savedY = (this.height - BASE_HEIGHT * scale) / 2f;
     }
+    clampPosition();
+    this.guiX = savedX;
+    this.guiY = savedY;
+}
 
-    public static class ModuleItem {
-        public final String name;
-        public final String desc;
-        public final Category category;
-        public boolean enabled;
+private void clampPosition() {
+    float scaledW = BASE_WIDTH * scale;
+    float scaledH = BASE_HEIGHT * scale;
+    savedX = Math.max(8, Math.min(this.width - scaledW - 8, savedX));
+    savedY = Math.max(8, Math.min(this.height - scaledH - 8, savedY));
+}
 
-        public ModuleItem(String name, String desc, Category category, boolean enabled) {
-            this.name = name;
-            this.desc = desc;
-            this.category = category;
-            this.enabled = enabled;
-        }
-    }
+private boolean isMirrored() {
+    float centerX = guiX + (BASE_WIDTH * scale) / 2f;
+    return centerX > (this.width / 2f);
+}
 
-    public ClickGuiScreen() {
-        super(Component.literal("Nosuf ClickGUI"));
-        if (modules.isEmpty()) {
-            // Примеры модулей как на скриншоте
-            modules.add(new ModuleItem("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
-            modules.add(new ModuleItem("PlayerESP", "Красивая обводка и подсветка игроков", Category.COMBAT, false));
-            modules.add(new ModuleItem("Sprint", "Автоматический бег при движении вперед", Category.MOVEMENT, true));
-            modules.add(new ModuleItem("NoRender", "Отключает лишние частицы и тряску для FPS", Category.RENDER, true));
-            modules.add(new ModuleItem("FullBright", "Максимальная яркость в темноте и пещерах", Category.RENDER, false));
-            modules.add(new ModuleItem("Watermark", "Плашка с FPS и названием в углу экрана", Category.HUD, true));
-        }
-    }
+private float getAnimationProgress() {
+    float elapsed = (System.currentTimeMillis() - openTimeMs) / 280.0f;
+    float t = Math.max(0f, Math.min(1f, elapsed));
+    return 1f - (float) Math.pow(1f - t, 3);
+}
 
-    @Override
-    protected void init() {
-        int baseW = 460;
-        int baseH = 260;
-        if (guiX == -1 || guiY == -1) {
-            guiX = (this.width - baseW * guiScale) / 2.0;
-            guiY = (this.height - baseH * guiScale) / 2.0;
-        }
-    }
+private float getAnimatedY() {
+    float progress = getAnimationProgress();
+    float startY = this.height + 20f;
+    return startY + (guiY - startY) * progress;
+}
+@Override
+public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    Theme theme = THEMES[themeIndex];
+    float animY = getAnimatedY();
+    boolean mirrored = isMirrored();
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        // Легкое затемнение фона
-        graphics.fill(0, 0, this.width, this.height, 0x66000000);
+    double localMouseX = (mouseX - guiX) / scale;
+    double localMouseY = (mouseY - animY) / scale;
 
-        graphics.pose().pushMatrix();
-        graphics.pose().translate((float) guiX, (float) guiY);
-        graphics.pose().scale(guiScale, guiScale);
+    g.pose().pushMatrix();
+    g.pose().translate(guiX, animY);
+    g.pose().scale(scale, scale);
 
-        int w = 460;
-        int h = 260;
-        int sidebarW = 115;
+    drawRoundedRect(g, 0, 0, BASE_WIDTH, BASE_HEIGHT, 8, theme.bgMain);
+    drawRoundedOutline(g, 0, 0, BASE_WIDTH, BASE_HEIGHT, 8, 0x33FFFFFF);
 
-        // 1. Основная подложка и левая панель (темный стиль как в Neokeep)
-        graphics.fill(0, 0, w, h, 0xF0141416);
-        graphics.fill(0, 0, sidebarW, h, 0xFF101012);
-        // Разделители
-        graphics.fill(sidebarW, 0, sidebarW + 1, h, 0xFF26262B);
-        graphics.fill(sidebarW + 1, 32, w, 33, 0xFF26262B);
+    int sidebarX = mirrored ? (BASE_WIDTH - SIDEBAR_WIDTH) : 0;
+    int contentX = mirrored ? 0 : SIDEBAR_WIDTH;
+    int contentW = BASE_WIDTH - SIDEBAR_WIDTH;
 
-        // 2. Логотип слева сверху
-        graphics.text(this.font, Component.literal("§c✦ §fNosuf"), 14, 12, 0xFFFFFFFF);
+    drawSidebarBackground(g, sidebarX, 0, SIDEBAR_WIDTH, BASE_HEIGHT, 8, theme.bgSidebar, mirrored);
 
-        // 3. Категории слева
-        int catY = 44;
-        for (Category cat : Category.values()) {
-            boolean active = (cat == selectedCategory);
-            if (active) {
-                graphics.fill(8, catY - 4, sidebarW - 8, catY + 14, 0x33E04F5F);
-                graphics.fill(8, catY - 4, 10, catY + 14, 0xFFE04F5F);
-            }
-            int color = active ? 0xFFE04F5F : 0xFF9A9AA2;
-            graphics.text(this.font, Component.literal(cat.title), 18, catY + 1, color);
-            catY += 24;
-        }
+    int dividerX = mirrored ? contentW : SIDEBAR_WIDTH;
+    g.fill(dividerX, 0, dividerX + 1, BASE_HEIGHT, 0x1FFFFFFF);
 
-        // 4. Строка поиска и кнопки масштаба в шапке
-        graphics.fill(sidebarW + 10, 7, w - 75, 25, 0xFF1C1C20);
-        String searchText = searchQuery.isEmpty() ? "§7Search..." : "§f" + searchQuery;
-        graphics.text(this.font, Component.literal(searchText), sidebarW + 16, 12, 0xFFFFFFFF);
+    g.drawString(this.font, "✦", sidebarX + 14, 16, theme.accent, false);
+    g.drawString(this.font, "Nosuf", sidebarX + 26, 16, 0xFFFFFFFF, false);
 
-        // Кнопки масштаба [-] 1.0x [+]
-        graphics.fill(w - 68, 7, w - 52, 25, 0xFF1E1E24);
-        graphics.text(this.font, Component.literal("-"), w - 62, 12, 0xFFFFFFFF);
+    int catY = 48;
+    for (Category cat : Category.values()) {
+        boolean active = (cat == selectedCategory);
+        boolean hovered = isInside(localMouseX, localMouseY, sidebarX + 8, catY - 4, SIDEBAR_WIDTH - 16, 22);
 
-        String scaleStr = String.format("%.1fx", guiScale);
-        graphics.text(this.font, Component.literal(scaleStr), w - 49, 12, 0xFFAAAAAA);
-
-        graphics.fill(w - 24, 7, w - 8, 25, 0xFF1E1E24);
-        graphics.text(this.font, Component.literal("+"), w - 19, 12, 0xFFFFFFFF);
-
-        // 5. Список модулей выбранной категории
-        int modY = 42;
-        for (ModuleItem mod : modules) {
-            if (!searchQuery.isEmpty()) {
-                if (!mod.name.toLowerCase().contains(searchQuery.toLowerCase())) continue;
-            } else if (mod.category != selectedCategory) {
-                continue;
-            }
-
-            // Карточка модуля
-            graphics.fill(sidebarW + 10, modY, w - 10, modY + 34, 0xFF19191D);
-            int titleColor = mod.enabled ? 0xFFE04F5F : 0xFFE4E4E8;
-            String icon = mod.enabled ? "§c◈ " : "§8◇ ";
-
-            graphics.text(this.font, Component.literal(icon + mod.name), sidebarW + 18, modY + 6, titleColor);
-            graphics.text(this.font, Component.literal("§7" + mod.desc), sidebarW + 18, modY + 19, 0xFF7A7A82);
-
-            modY += 40;
+        if (active) {
+            drawRoundedRect(g, sidebarX + 8, catY - 4, SIDEBAR_WIDTH - 16, 22, 5, theme.accentSoft);
+            int indicatorX = mirrored ? (sidebarX + SIDEBAR_WIDTH - 11) : (sidebarX + 8);
+            g.fill(indicatorX, catY - 1, indicatorX + 2, catY + 15, theme.accent);
+        } else if (hovered) {
+            drawRoundedRect(g, sidebarX + 8, catY - 4, SIDEBAR_WIDTH - 16, 22, 5, 0x14FFFFFF);
         }
 
-        graphics.pose().popMatrix();
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        int textColor = active ? theme.accent : (hovered ? 0xFFE4E4E7 : 0xFF9CA3AF);
+        g.drawString(this.font, cat.title, sidebarX + 18, catY + 3, textColor, false);
+        catY += 28;
     }
 
-    @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        if (event.button() == 0) {
-            // Переводим координаты мыши в локальные координаты GUI с учетом масштаба
-            double lx = (event.x() - guiX) / guiScale;
-            double ly = (event.y() - guiY) / guiScale;
+    int topY = 10;
+    int scaleBoxW = 62;
+    int themeBoxW = 74;
+    int searchW = contentW - scaleBoxW - themeBoxW - 28;
+    int searchX = contentX + 10;
+    int themeX = searchX + searchW + 6;
+    int scaleX = themeX + themeBoxW + 6;
 
-            int w = 460;
-            int h = 260;
-            int sidebarW = 115;
+    drawRoundedRect(g, searchX, topY, searchW, 20, 5, 0xFF1A1A1E);
+    if (searchFocused) {
+        drawRoundedOutline(g, searchX, topY, searchW, 20, 5, theme.accent);
+    }
+    String displaySearch = searchQuery.isEmpty() && !searchFocused ? "Search..." : searchQuery + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+    int searchTextColor = searchQuery.isEmpty() && !searchFocused ? 0xFF71717A : 0xFFFFFFFF;
+    g.drawString(this.font, displaySearch, searchX + 8, topY + 6, searchTextColor, false);
 
-            if (lx >= 0 && lx <= w && ly >= 0 && ly <= h) {
-                // Кнопка уменьшения масштаба [-]
-                if (lx >= w - 68 && lx <= w - 52 && ly >= 7 && ly <= 25) {
-                    guiScale = Math.max(0.7f, Math.round((guiScale - 0.1f) * 10f) / 10f);
-                    return true;
-                }
-                // Кнопка увеличения масштаба [+]
-                if (lx >= w - 24 && lx <= w - 8 && ly >= 7 && ly <= 25) {
-                    guiScale = Math.min(1.5f, Math.round((guiScale + 0.1f) * 10f) / 10f);
-                    return true;
-                }
+    boolean themeHovered = isInside(localMouseX, localMouseY, themeX, topY, themeBoxW, 20);
+    drawRoundedRect(g, themeX, topY, themeBoxW, 20, 5, themeHovered ? 0xFF27272D : 0xFF1A1A1E);
+    drawRoundedRect(g, themeX + 6, topY + 6, 8, 8, 3, theme.accent);
+    g.drawString(this.font, theme.name, themeX + 18, topY + 6, 0xFFE4E4E7, false);
 
-                // Клик по категориям слева
-                int catY = 44;
-                for (Category cat : Category.values()) {
-                    if (lx >= 8 && lx <= sidebarW - 8 && ly >= catY - 4 && ly <= catY + 14) {
-                        selectedCategory = cat;
-                        searchQuery = "";
-                        return true;
-                    }
-                    catY += 24;
-                }
+    drawRoundedRect(g, scaleX, topY, scaleBoxW, 20, 5, 0xFF1A1A1E);
+    g.drawString(this.font, "-", scaleX + 6, topY + 6, 0xFFA1A1AA, false);
+    String scaleText = String.format("%.1fx", scale);
+    g.drawString(this.font, scaleText, scaleX + 19, topY + 6, 0xFFFFFFFF, false);
+    g.drawString(this.font, "+", scaleX + scaleBoxW - 11, topY + 6, 0xFFA1A1AA, false);
 
-                // Клик по карточкам модулей (вкл/выкл)
-                int modY = 42;
-                for (ModuleItem mod : modules) {
-                    if (!searchQuery.isEmpty()) {
-                        if (!mod.name.toLowerCase().contains(searchQuery.toLowerCase())) continue;
-                    } else if (mod.category != selectedCategory) {
-                        continue;
-                    }
-                    if (lx >= sidebarW + 10 && lx <= w - 10 && ly >= modY && ly <= modY + 34) {
-                        mod.enabled = !mod.enabled;
-                        return true;
-                    }
-                    modY += 40;
-                }
+    g.fill(contentX, 38, contentX + contentW, 39, 0x1FFFFFFF);
 
-                // Начало перетаскивания окна
-                dragging = true;
-                dragOffsetX = event.x() - guiX;
-                dragOffsetY = event.y() - guiY;
-                return true;
-            }
+    int modY = 48;
+    for (VisualModule mod : MODULES) {
+        boolean matchesSearch = !searchQuery.isEmpty() && mod.name.toLowerCase().contains(searchQuery.toLowerCase());
+        if (searchQuery.isEmpty() && mod.category != selectedCategory) continue;
+        if (!searchQuery.isEmpty() && !matchesSearch) continue;
+
+        int cardX = contentX + 10;
+        int cardW = contentW - 20;
+        int cardH = 38;
+        boolean modHovered = isInside(localMouseX, localMouseY, cardX, modY, cardW, cardH);
+
+        int cardBg = mod.enabled ? 0xFF1D1D22 : (modHovered ? 0xFF1A1A1F : 0xFF16161A);
+        drawRoundedRect(g, cardX, modY, cardW, cardH, 6, cardBg);
+        if (mod.enabled) {
+            drawRoundedOutline(g, cardX, modY, cardW, cardH, 6, theme.accentSoft);
         }
-        return super.mouseClicked(event, doubled);
+
+        String diamond = mod.enabled ? "✦ " : "✧ ";
+        int titleColor = mod.enabled ? theme.accent : 0xFFA1A1AA;
+        g.drawString(this.font, diamond + mod.name, cardX + 10, modY + 8, titleColor, false);
+        g.drawString(this.font, mod.description, cardX + 10, modY + 21, 0xFF9CA3AF, false);
+
+        modY += 44;
     }
 
-    @Override
-    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
-        if (dragging && event.button() == 0) {
-            guiX = event.x() - dragOffsetX;
-            guiY = event.y() - dragOffsetY;
+    g.pose().popMatrix();
+}
+@Override
+public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    if (event.button() != 0) return super.mouseClicked(event, doubleClick);
+
+    float animY = getAnimatedY();
+    double lx = (event.x() - guiX) / scale;
+    double ly = (event.y() - animY) / scale;
+
+    if (!isInside(lx, ly, 0, 0, BASE_WIDTH, BASE_HEIGHT)) {
+        searchFocused = false;
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    boolean mirrored = isMirrored();
+    int sidebarX = mirrored ? (BASE_WIDTH - SIDEBAR_WIDTH) : 0;
+    int contentX = mirrored ? 0 : SIDEBAR_WIDTH;
+    int contentW = BASE_WIDTH - SIDEBAR_WIDTH;
+
+    int catY = 48;
+    for (Category cat : Category.values()) {
+        if (isInside(lx, ly, sidebarX + 8, catY - 4, SIDEBAR_WIDTH - 16, 22)) {
+            selectedCategory = cat;
+            searchQuery = "";
+            searchFocused = false;
             return true;
         }
-        return super.mouseDragged(event, deltaX, deltaY);
+        catY += 28;
     }
 
-    @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == 0) {
-            dragging = false;
-        }
-        return super.mouseReleased(event);
+    int topY = 10;
+    int scaleBoxW = 62;
+    int themeBoxW = 74;
+    int searchW = contentW - scaleBoxW - themeBoxW - 28;
+    int searchX = contentX + 10;
+    int themeX = searchX + searchW + 6;
+    int scaleX = themeX + themeBoxW + 6;
+
+    if (isInside(lx, ly, searchX, topY, searchW, 20)) {
+        searchFocused = true;
+        return true;
+    } else {
+        searchFocused = false;
     }
 
-    @Override
-    public boolean charTyped(CharacterEvent event) {
-        String s = event.codepointAsString();
-        if (!s.isEmpty() && searchQuery.length() < 20) {
-            searchQuery += s;
+    if (isInside(lx, ly, themeX, topY, themeBoxW, 20)) {
+        themeIndex = (themeIndex + 1) % THEMES.length;
+        return true;
+    }
+
+    if (isInside(lx, ly, scaleX, topY, 18, 20)) {
+        scale = Math.max(0.7f, Math.round((scale - 0.1f) * 10f) / 10f);
+        clampPosition();
+        guiX = savedX;
+        guiY = savedY;
+        return true;
+    }
+    if (isInside(lx, ly, scaleX + scaleBoxW - 18, topY, 18, 20)) {
+        scale = Math.min(1.5f, Math.round((scale + 0.1f) * 10f) / 10f);
+        clampPosition();
+        guiX = savedX;
+        guiY = savedY;
+        return true;
+    }
+
+    int modY = 48;
+    for (VisualModule mod : MODULES) {
+        boolean matchesSearch = !searchQuery.isEmpty() && mod.name.toLowerCase().contains(searchQuery.toLowerCase());
+        if (searchQuery.isEmpty() && mod.category != selectedCategory) continue;
+        if (!searchQuery.isEmpty() && !matchesSearch) continue;
+
+        int cardX = contentX + 10;
+        int cardW = contentW - 20;
+        if (isInside(lx, ly, cardX, modY, cardW, 38)) {
+            mod.enabled = !mod.enabled;
             return true;
         }
-        return super.charTyped(event);
+        modY += 44;
     }
 
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        // Backspace (259) очищает поиск
-        if (event.key() == 259 && !searchQuery.isEmpty()) {
+    this.dragging = true;
+    this.dragOffsetX = event.x() - guiX;
+    this.dragOffsetY = event.y() - guiY;
+    return true;
+}
+
+@Override
+public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+    if (this.dragging && event.button() == 0) {
+        savedX = (float) (event.x() - dragOffsetX);
+        savedY = (float) (event.y() - dragOffsetY);
+        clampPosition();
+        this.guiX = savedX;
+        this.guiY = savedY;
+        return true;
+    }
+    return super.mouseDragged(event, dragX, dragY);
+}
+
+@Override
+public boolean mouseReleased(MouseButtonEvent event) {
+    if (event.button() == 0) {
+        this.dragging = false;
+    }
+    return super.mouseReleased(event);
+}
+
+@Override
+public boolean charTyped(CharacterEvent event) {
+    if (searchFocused && event.codepoint() >= 32) {
+        searchQuery += Character.toString(event.codepoint());
+        return true;
+    }
+    return super.charTyped(event);
+}
+
+@Override
+public boolean keyPressed(KeyEvent event) {
+    if (searchFocused) {
+        if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !searchQuery.isEmpty()) {
             searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
             return true;
         }
-        return super.keyPressed(event);
+        if (event.key() == GLFW.GLFW_KEY_ESCAPE || event.key() == GLFW.GLFW_KEY_ENTER) {
+            searchFocused = false;
+            return true;
+        }
     }
+    return super.keyPressed(event);
+}
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
+@Override
+public boolean isPauseScreen() {
+    return false;
+}
+
+private boolean isInside(double mx, double my, int x, int y, int w, int h) {
+    return mx >= x && mx <= x + w && my >= y && my <= y + h;
+}
+
+private void drawRoundedRect(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+    r = Math.min(r, Math.min(w / 2, h / 2));
+    g.fill(x + r, y, x + w - r, y + h, color);
+    g.fill(x, y + r, x + r, y + h - r, color);
+    g.fill(x + w - r, y + r, x + w, y + h - r, color);
+
+    for (int dy = 0; dy < r; dy++) {
+        int dx = (int) Math.round(r - Math.sqrt(r * r - (r - dy) * (r - dy)));
+        g.fill(x + dx, y + dy, x + r, y + dy + 1, color);
+        g.fill(x + w - r, y + dy, x + w - dx, y + dy + 1, color);
+        g.fill(x + dx, y + h - dy - 1, x + r, y + h - dy, color);
+        g.fill(x + w - r, y + h - dy - 1, x + w - dx, y + h - dy, color);
     }
+}
+
+private void drawSidebarBackground(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean roundRight) {
+    if (!roundRight) {
+        g.fill(x + r, y, x + w, y + h, color);
+        g.fill(x, y + r, x + r, y + h - r, color);
+        for (int dy = 0; dy < r; dy++) {
+            int dx = (int) Math.round(r - Math.sqrt(r * r - (r - dy) * (r - dy)));
+            g.fill(x + dx, y + dy, x + r, y + dy + 1, color);
+            g.fill(x + dx, y + h - dy - 1, x + r, y + h - dy, color);
+        }
+    } else {
+        g.fill(x, y, x + w - r, y + h, color);
+        g.fill(x + w - r, y + r, x + w, y + h - r, color);
+        for (int dy = 0; dy < r; dy++) {
+            int dx = (int) Math.round(r - Math.sqrt(r * r - (r - dy) * (r - dy)));
+            g.fill(x + w - r, y + dy, x + w - dx, y + dy + 1, color);
+            g.fill(x + w - r, y + h - dy - 1, x + w - dx, y + h - dy, color);
+        }
+    }
+}
+
+private void drawRoundedOutline(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+    g.fill(x + r, y, x + w - r, y + 1, color);
+    g.fill(x + r, y + h - 1, x + w - r, y + h, color);
+    g.fill(x, y + r, x + 1, y + h - r, color);
+    g.fill(x + w - 1, y + r, x + w, y + h - r, color);
+}
+
+public enum Category {
+    COMBAT("Combat"),
+    MOVEMENT("Movement"),
+    RENDER("Render"),
+    HUD("Hud");
+
+    final String title;
+    Category(String title) { this.title = title; }
+}
+
+public static class VisualModule {
+    public final String name;
+    public final String description;
+    public final Category category;
+    public boolean enabled;
+
+    public VisualModule(String name, String description, Category category, boolean enabled) {
+        this.name = name;
+        this.description = description;
+        this.category = category;
+        this.enabled = enabled;
+    }
+}
+
+private record Theme(String name, int accent, int accentSoft, int bgMain, int bgSidebar) {}
 }
