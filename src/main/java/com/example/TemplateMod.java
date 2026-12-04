@@ -1,26 +1,26 @@
 package com.example.client;
 
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+// В 26.3 используется ClientCommands, а не ClientCommandManager
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 
 public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // 1. Регистрируем наш HUD
+        // 1. Регистрируем HUD
         HudRenderer.register();
 
         // 2. Регистрируем команду /nosuf
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommandManager.literal("nosuf").executes(context -> {
-                // Пока что команда просто выводит сообщение в чат.
-                // Сюда мы позже повесим открытие CheatScreen.
+            dispatcher.register(ClientCommands.literal("nosuf").executes(context -> {
                 Minecraft client = Minecraft.getInstance();
                 if (client.player != null) {
                     client.player.displayClientMessage(
-                        net.minecraft.network.chat.Component.literal("§aOptiCore: HUD активирован!"), false
+                        Component.literal("§aOptiCore: HUD активирован!"), false
                     );
                 }
                 return 1;
