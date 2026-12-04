@@ -1,30 +1,10 @@
-package com.example.client;
+package com.example;
 
-import net.fabricmc.api.ClientModInitializer;
-// В 26.3 используется ClientCommands, а не ClientCommandManager
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import net.fabricmc.api.ModInitializer;
 
-public class TemplateModClient implements ClientModInitializer {
-
+public class TemplateMod implements ModInitializer {
     @Override
-    public void onInitializeClient() {
-        // 1. Регистрируем HUD
-        HudRenderer.register();
-
-        // 2. Регистрируем команду /nosuf
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("nosuf").executes(context -> {
-                Minecraft client = Minecraft.getInstance();
-                if (client.player != null) {
-                    client.player.displayClientMessage(
-                        Component.literal("§aOptiCore: HUD активирован!"), false
-                    );
-                }
-                return 1;
-            }));
-        });
+    public void onInitialize() {
+        // Здесь серверная инициализация (нам она пока не нужна)
     }
 }
