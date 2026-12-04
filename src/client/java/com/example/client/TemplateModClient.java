@@ -11,7 +11,7 @@ public class TemplateModClient implements ClientModInitializer {
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
-                client.execute(() -> client.setScreen(new ClickGuiScreen()));
+                client.execute(() -> client.gui.setScreen(new ClickGuiScreen()));
                 // Блокируем отправку на сервер — в чат ничего не попадёт
                 return false;
             }
