@@ -2,7 +2,7 @@ package com.example.mixin;
 
 import com.example.client.FriendSyncManager;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.entity.PlayerRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer; // <-- Правильный пакет
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
