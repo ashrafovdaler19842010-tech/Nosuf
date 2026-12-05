@@ -14,9 +14,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class TemplateModClient implements ClientModInitializer {
     
     private static boolean wasMiddleDown = false;
+    private static final Set<Integer> pressedKeys = new HashSet<>();
 
     @Override
     public void onInitializeClient() {
@@ -26,33 +30,34 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
+        // Запуск HUD
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.screen != null) return;
+            // Если открыт чат или меню — ничего не делаем
+            if (client.player == null || client.gui.screen() != null) return;
 
-            // --- ЛОГИКА KILLAURA ---
+            // 1. Тик килки
             KillAuraModule.tick();
 
-            // --- ЛОГИКА БИНДОВ ---
+            // 2. Обработка биндов (нажатий клавиш)
             for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                 if (mod.boundKey != -1) {
-                    // Если кнопка зажата (проверяем через InputConstants)
-                    if (InputConstants.isKeyDown(mod.boundKey)) {
-                        if (mod.name.equals("KillAura")) {
-                            KillAuraModule.enabled = !KillAuraModule.enabled;
-                            mod.enabled = KillAuraModule.enabled;
-                        } else {
-                            mod.enabled = !mod.enabled;
-                        }
+                    boolean isDown = InputConstants.isKeyDown(mod.boundKey);
+                    if (isDown && !pressedKeys.contains(mod.boundKey)) {
+                        pressedKeys.add(mod.boundKey);
+                        mod.enabled = !mod.enabled;
+                        if (mod.name.equals("KillAura")) KillAuraModule.enabled = mod.enabled;
+                    } else if (!isDown) {
+                        pressedKeys.remove(mod.boundKey);
                     }
                 }
             }
 
-            // --- ЛОГИКА ДРУЗЕЙ (СРЕДНЯЯ КНОПКА) ---
+            // 3. Средняя кнопка мыши (Добавление в друзья)
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
-                // Используем hitResult для точного определения сущности
+                // В 26.3 используем hitResult для точного таргета
                 if (client.hitResult instanceof EntityHitResult entityHit) {
                     Entity target = entityHit.getEntity();
                     if (target instanceof LivingEntity && target != client.player) {
@@ -70,14 +75,11 @@ public class TemplateModClient implements ClientModInitializer {
             wasMiddleDown = isMiddleDown;
         });
 
+        // Открытие GUI по команде (nosuf)
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new ClickGuiScreen()));
-                return false;
-            }
-            if (message.trim().equalsIgnoreCase("(aura)")) {
-                KillAuraModule.toggle();
                 return false;
             }
             return true;
