@@ -94,17 +94,17 @@ public class ClickGuiScreen extends Screen {
         new ColorOption("Розовый",    0xCCEC4899)
     };
 
-    private static final FontPreset[] FONT_PRESETS = {
-        new FontPreset("Soyuz Grotesk",  "soyuz_grotesk",  0.95f),
-        new FontPreset("Unbounded",      "unbounded",      0.88f),
-        new FontPreset("Buyan",          "buyan",          0.95f),
-        new FontPreset("Morfin Sans",    "morfin_sans",    0.95f),
-        new FontPreset("Mak",            "mak",            0.95f),
-        new FontPreset("Days One",       "days_one",       0.90f),
-        new FontPreset("Prosto One",     "prosto_one",     0.92f),
-        new FontPreset("Novoposelensky", "novoposelensky", 0.90f),
-        new FontPreset("Philosopher",    "philosopher",    0.96f),
-        new FontPreset("Bebas Neue",     "bebas_neue",     1.02f)
+        private static final FontPreset[] FONT_PRESETS = {
+        new FontPreset("Default",        null,             0.92f),
+        new FontPreset("Soyuz Grotesk",  "soyuz_grotesk",  0.54f),
+        new FontPreset("Unbounded",      "unbounded",      0.50f),
+        new FontPreset("Buyan",          "buyan",          0.54f),
+        new FontPreset("Morfin Sans",    "morfin_sans",    0.54f),
+        new FontPreset("Mak",            "mak",            0.54f),
+        new FontPreset("Days One",       "days_one",       0.52f),
+        new FontPreset("Prosto One",     "prosto_one",     0.52f),
+        new FontPreset("Novoposelensky", "novoposelensky", 0.50f),
+        new FontPreset("Bebas Neue",     "bebas_neue",     0.58f)
     };
 
     private static final SoundPreset[] SOUND_PRESETS = {
@@ -219,14 +219,26 @@ public class ClickGuiScreen extends Screen {
         return 1f - (float) Math.pow(1f - t, 3);
     }
 
-    private void drawTextWithPreset(GuiGraphicsExtractor g, String text, float x, float y, int color, FontPreset fp) {
-        Identifier fontId = Identifier.fromNamespaceAndPath("nosuf", fp.fontId);
-        Style style = Style.EMPTY.withFont(new FontDescription.Resource(fontId));
+        private void drawTextWithPreset(GuiGraphicsExtractor g, String text, float x, float y, int color, FontPreset fp) {
+        Style style = Style.EMPTY;
+        float finalScale = fp.scale;
+
+        if (fp.fontId != null) {
+            Identifier jsonId = Identifier.fromNamespaceAndPath("nosuf", "font/" + fp.fontId + ".json");
+            boolean exists = Minecraft.getInstance().getResourceManager().getResource(jsonId).isPresent();
+            if (exists) {
+                Identifier fontId = Identifier.fromNamespaceAndPath("nosuf", fp.fontId);
+                style = style.withFont(new FontDescription.Resource(fontId));
+            } else {
+                finalScale = 0.92f;
+            }
+        }
+
         Component comp = Component.literal(text).withStyle(style);
 
         g.pose().pushMatrix();
         g.pose().translate(x, y);
-        g.pose().scale(fp.scale, fp.scale);
+        g.pose().scale(finalScale, finalScale);
         g.text(this.font, comp, 0, 0, color, false);
         g.pose().popMatrix();
     }
@@ -519,7 +531,7 @@ public class ClickGuiScreen extends Screen {
         int dividerX = mirrored ? contentW : SIDEBAR_WIDTH;
         g.fill(dividerX, 0, dividerX + 1, BASE_HEIGHT, 0x1FFFFFFF);
 
-        drawStyledText(g, "✦", sidebarX + 14, 16, accent);
+        g.text(this.font, Component.literal("✦"), sidebarX + 14, 16, accent, false);
         drawStyledText(g, "Nosuf", sidebarX + 26, 16, 0xFFFFFFFF);
 
         int catY = 48;
@@ -612,6 +624,7 @@ public class ClickGuiScreen extends Screen {
                 if (sel) drawFullRoundedOutline(g, bx, by, fBtnW, 15, 4, outline);
 
                 String shortName = FONT_PRESETS[i].name.split(" ")[0];
+                if (shortName.length() > 6) shortName = shortName.substring(0, 6) + ".";
                 drawStyledText(g, shortName, bx + 4, by + 4, sel ? accent : 0xFFA1A1AA);
             }
 
@@ -667,7 +680,9 @@ public class ClickGuiScreen extends Screen {
                 boolean sel = guiSoundEnabled && (i == guiSoundIndex);
                 drawFastRoundedRect(g, sbx, soundY + 25, sBtnW, 16, 4, sel ? accentSoft : brighten(cardBg, 7));
                 if (sel) drawFullRoundedOutline(g, sbx, soundY + 25, sBtnW, 16, 4, outline);
-                drawStyledText(g, SOUND_PRESETS[i].name, sbx + 4, soundY + 29, sel ? accent : 0xFFA1A1AA);
+                String sLabel = SOUND_PRESETS[i].name.equals("Soft Click") ? "Soft" : SOUND_PRESETS[i].name;
+drawStyledText(g, sLabel, sbx + 5, soundY + 29, sel ? accent : 0xFFA1A1AA);
+
             }
             // Отрисовка открытого выпадающего списка цветов поверх всех карточек
             if (openColorDropdown != -1) {
