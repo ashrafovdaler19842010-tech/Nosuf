@@ -13,6 +13,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -184,8 +185,11 @@ public class ClickGuiScreen extends Screen {
         if (!guiSoundEnabled) return;
         SoundPreset preset = SOUND_PRESETS[guiSoundIndex];
         Identifier soundId = Identifier.fromNamespaceAndPath("nosuf", preset.soundId);
-        SoundEvent event = SoundEvent.createVariableRangeEvent(soundId);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, preset.pitch, 0.5f));
+            SoundEvent event = BuiltInRegistries.SOUND_EVENT.getValue(soundId);
+     if (event != null) {
+         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, preset.pitch, 0.6f));
+     }
+
     }
 
     private void clampPosition() {
