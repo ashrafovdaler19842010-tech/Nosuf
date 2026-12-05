@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -99,8 +98,7 @@ protected void init() {
 }
 
 private boolean isLeftMouseDown() {
-    long window = Minecraft.getInstance().getWindow().handle();
-    return GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+    return Minecraft.getInstance().mouseHandler.isLeftPressed();
 }
 
 private void playGuiSound() {
