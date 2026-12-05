@@ -12,7 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -139,8 +138,6 @@ private void drawStyledText(GuiGraphicsExtractor g, String text, float x, float 
 }
 @Override
 public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-    if (event.button() != 0) return super.mouseClicked(event, doubleClick);
-
     double mouseX = event.x();
     double mouseY = event.y();
     float animY = getAnimatedY();
@@ -149,6 +146,17 @@ public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 
     if (!isInside(lx, ly, 0, 0, BASE_WIDTH, BASE_HEIGHT)) {
         searchFocused = false;
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+        this.dragging = true;
+        this.dragOffsetX = mouseX - guiX;
+        this.dragOffsetY = mouseY - guiY;
+        return true;
+    }
+
+    if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
         return super.mouseClicked(event, doubleClick);
     }
 
@@ -267,15 +275,12 @@ public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         }
     }
 
-    this.dragging = true;
-    this.dragOffsetX = mouseX - guiX;
-    this.dragOffsetY = mouseY - guiY;
-    return true;
+       return true;
 }
 
 @Override
 public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+    if (this.dragging && event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
         savedX = (float) (event.x() - dragOffsetX);
         savedY = (float) (event.y() - dragOffsetY);
         clampPosition();
@@ -288,11 +293,12 @@ public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) 
 
 @Override
 public boolean mouseReleased(MouseButtonEvent event) {
-    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+    if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
         this.dragging = false;
     }
     return super.mouseReleased(event);
 }
+
 @Override
 public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 
