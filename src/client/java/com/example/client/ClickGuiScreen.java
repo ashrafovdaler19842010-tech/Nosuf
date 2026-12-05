@@ -294,7 +294,6 @@ public boolean mouseReleased(MouseButtonEvent event) {
 }
 @Override
 public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-    handleMouseInput(mouseX, mouseY);
 
     Theme theme = THEMES[themeIndex];
     float animY = getAnimatedY();
