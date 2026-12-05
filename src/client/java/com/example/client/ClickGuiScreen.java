@@ -831,7 +831,29 @@ drawStyledText(g, sLabel, sbx + 5, soundY + 29, sel ? accent : 0xFFA1A1AA);
             this.enabled = enabled;
         }
     }
+    // --- ДОБАВИТЬ ЭТИ МЕТОДЫ В КОНЕЦ ClickGuiScreen.java ---
 
+    public static boolean isModuleEnabled(String name) {
+        for (VisualModule mod : MODULES) {
+            if (mod.name.equals(name)) return mod.enabled;
+        }
+        return false;
+    }
+
+    public static int getCurrentAccentColor() {
+        return ACCENT_COLORS[accentColorIndex].color;
+    }
+
+    public static int getCurrentCardBgColor() {
+        return CARD_BG_COLORS[cardBgColorIndex].color;
+    }
+
+    public static int getCurrentOutlineColor() {
+        if (outlineColorIndex == 0) {
+            return (0xCC << 24) | (getCurrentAccentColor() & 0x00FFFFFF);
+        }
+        return OUTLINE_COLORS[outlineColorIndex].color;
+    }
     private record ColorOption(String name, int color) {}
     private record FontPreset(String name, float scale, boolean bold, boolean shadow) {}
     private record SoundPreset(String name, String soundId, float pitch) {}
