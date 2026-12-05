@@ -1,0 +1,7 @@
+{
+  "gui_soft_click": { "sounds": [ "nosuf:gui_soft_click" ] },
+  "gui_pop":        { "sounds": [ "nosuf:gui_pop" ] },
+  "gui_bubble":     { "sounds": [ "nosuf:gui_bubble" ] },
+  "gui_switch":     { "sounds": [ "nosuf:gui_switch" ] },
+  "gui_glass":      { "sounds": [ "nosuf:gui_glass" ] }
+}
