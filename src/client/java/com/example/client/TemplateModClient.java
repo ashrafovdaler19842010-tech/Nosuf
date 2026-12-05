@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
@@ -10,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
-import com.mojang.blaze3d.platform.InputConstants;
 
 public class TemplateModClient implements ClientModInitializer {
     
@@ -27,11 +27,11 @@ public class TemplateModClient implements ClientModInitializer {
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.gui.getScreen() != null) return;
+            // В 26.3 проверяем открытый экран через client.screen
+            if (client.player == null || client.screen != null) return;
 
-            long window = client.getWindow().getWindow();
-            // Используем InputConstants вместо GLFW
-            boolean isMiddleDown = InputConstants.isKeyDown(window, InputConstants.MOUSE_BUTTON_MIDDLE);
+            // SDL: isKeyDown принимает только код кнопки
+            boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
 
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.crosshairPickEntity instanceof LivingEntity target && target != client.player) {
