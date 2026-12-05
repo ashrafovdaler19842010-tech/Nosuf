@@ -38,7 +38,7 @@ public class ClickGuiScreen extends Screen {
     private static int guiSoundIndex = 0;
 
     private static Category selectedCategory = Category.COMBAT;
-    private static final List<VisualModule> MODULES = new ArrayList<>();
+    public static final List<VisualModule> MODULES = new ArrayList<>();
     
     // --- НОВОЕ: Переменная для бинда ---
     private static VisualModule listeningModule = null;
@@ -634,7 +634,7 @@ public class ClickGuiScreen extends Screen {
                 // Кнопка бинда
                 int bindBtnX = cardX + cardW - 25;
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
-                String bindText = mod.boundKey == -1 ? "..." : InputConstants.Type.KEYSYM.getOrCreate(mod.boundKey).getDisplayName().getString();
+                String bindText = mod.boundKey == -1 ? "..." : String.valueOf(mod.boundKey);
                 drawStyledText(g, bindText, bindBtnX + 4, modY + 15, 0xFFFFFFFF);
                 // ------------------------------------------------
 
