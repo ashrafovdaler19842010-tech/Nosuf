@@ -23,6 +23,7 @@ public class ClickGuiScreen extends Screen {
     private static float savedY = -1;
     private static float scale = 1.0f;
 
+    // 4 независимых цвета темы: 0=Основной фон, 1=Акцент/Текст, 2=Подфон карточек, 3=Обводка
     private static int mainBgColorIndex = 0;
     private static int accentColorIndex = 0;
     private static int cardBgColorIndex = 0;
@@ -37,13 +38,15 @@ public class ClickGuiScreen extends Screen {
     private static int guiSoundIndex = 0;
 
     private static Category selectedCategory = Category.COMBAT;
-    public static final List<VisualModule> MODULES = new ArrayList<>();
+    private static final List<VisualModule> MODULES = new ArrayList<>();
     
-    // Переменная для бинда
+    // --- НОВОЕ: Переменная для бинда ---
     private static VisualModule listeningModule = null;
 
     static {
+        // --- НОВОЕ: Добавили KillAura сюда ---
         MODULES.add(new VisualModule("KillAura", "Автоматически бьет врагов", Category.COMBAT, false));
+        
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
@@ -130,13 +133,13 @@ public class ClickGuiScreen extends Screen {
     public ClickGuiScreen() {
         super(Component.literal("Nosuf ClickGUI"));
     }
-
+    
     @Override
     protected void init() {
         super.init();
         this.openTimeMs = System.currentTimeMillis();
         this.openColorDropdown = -1;
-        this.listeningModule = null;
+        this.listeningModule = null; // --- НОВОЕ: сбрасываем бинд при открытии
 
         if (savedX < 0 || savedY < 0) {
             savedX = (this.width - BASE_WIDTH * scale) / 2f;
@@ -147,19 +150,46 @@ public class ClickGuiScreen extends Screen {
         this.guiY = savedY;
     }
 
-    private int getMainBgColor() { return MAIN_BG_COLORS[mainBgColorIndex].color; }
-    private int getSidebarBgColor() { int bg = getMainBgColor(); int a = Math.min(255, ((bg >>> 24) & 0xFF) + 10); int r = Math.max(0, ((bg >>> 16) & 0xFF) - 6); int g = Math.max(0, ((bg >>> 8) & 0xFF) - 6); int b = Math.max(0, (bg & 0xFF) - 6); return (a << 24) | (r << 16) | (g << 8) | b; }
-    private int getAccentColor() { return ACCENT_COLORS[accentColorIndex].color; }
-    private int getAccentSoftColor() { return (0x33 << 24) | (getAccentColor() & 0x00FFFFFF); }
-    private int getCardBgColor() { return CARD_BG_COLORS[cardBgColorIndex].color; }
-    private int getOutlineColor() { if (outlineColorIndex == 0) return (0xCC << 24) | (getAccentColor() & 0x00FFFFFF); return OUTLINE_COLORS[outlineColorIndex].color; }
+    private int getMainBgColor() {
+        return MAIN_BG_COLORS[mainBgColorIndex].color;
+    }
+
+    private int getSidebarBgColor() {
+        int bg = getMainBgColor();
+        int a = Math.min(255, ((bg >>> 24) & 0xFF) + 10);
+        int r = Math.max(0, ((bg >>> 16) & 0xFF) - 6);
+        int g = Math.max(0, ((bg >>> 8) & 0xFF) - 6);
+        int b = Math.max(0, (bg & 0xFF) - 6);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private int getAccentColor() {
+        return ACCENT_COLORS[accentColorIndex].color;
+    }
+
+    private int getAccentSoftColor() {
+        return (0x33 << 24) | (getAccentColor() & 0x00FFFFFF);
+    }
+
+    private int getCardBgColor() {
+        return CARD_BG_COLORS[cardBgColorIndex].color;
+    }
+
+    private int getOutlineColor() {
+        if (outlineColorIndex == 0) {
+            return (0xCC << 24) | (getAccentColor() & 0x00FFFFFF);
+        }
+        return OUTLINE_COLORS[outlineColorIndex].color;
+    }
 
     private void playGuiSound() {
         if (!guiSoundEnabled) return;
         SoundPreset preset = SOUND_PRESETS[guiSoundIndex];
         Identifier soundId = Identifier.fromNamespaceAndPath("nosuf", preset.soundId);
         SoundEvent event = BuiltInRegistries.SOUND_EVENT.getValue(soundId);
-        if (event != null) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, preset.pitch, 0.6f));
+        if (event != null) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, preset.pitch, 0.6f));
+        }
     }
 
     private void clampPosition() {
@@ -169,7 +199,10 @@ public class ClickGuiScreen extends Screen {
         savedY = Math.max(8, Math.min(this.height - scaledH - 8, savedY));
     }
 
-    private boolean isMirrored() { return (guiX + (BASE_WIDTH * scale) / 2f) > (this.width / 2f); }
+    private boolean isMirrored() {
+        float centerX = guiX + (BASE_WIDTH * scale) / 2f;
+        return centerX > (this.width / 2f);
+    }
 
     private float getAnimationProgress() {
         float elapsed = (System.currentTimeMillis() - openTimeMs) / 260.0f;
@@ -178,8 +211,9 @@ public class ClickGuiScreen extends Screen {
     }
 
     private float getAnimatedY() {
+        float progress = getAnimationProgress();
         float startY = this.height + 20f;
-        return startY + (guiY - startY) * getAnimationProgress();
+        return startY + (guiY - startY) * progress;
     }
 
     private float getFontSwitchProgress() {
@@ -201,20 +235,51 @@ public class ClickGuiScreen extends Screen {
     private void drawStyledText(GuiGraphicsExtractor g, String text, float x, float y, int color) {
         float prog = getFontSwitchProgress();
         FontPreset current = FONT_PRESETS[fontStyleIndex];
+
         if (prog >= 0.999f || prevFontStyleIndex == fontStyleIndex) {
             drawTextWithPreset(g, text, x, y, color, current);
             return;
         }
+
         FontPreset prev = FONT_PRESETS[prevFontStyleIndex];
         float slideOffset = 10f * fontAnimDir;
+
         float prevAlpha = 1f - prog;
-        if (prevAlpha > 0.04f) drawTextWithPreset(g, text, x - slideOffset * prog, y, withAlpha(color, prevAlpha), prev);
-        if (prog > 0.04f) drawTextWithPreset(g, text, x + slideOffset * (1f - prog), y, withAlpha(color, prog), current);
+        if (prevAlpha > 0.04f) {
+            drawTextWithPreset(g, text, x - slideOffset * prog, y, withAlpha(color, prevAlpha), prev);
+        }
+
+        if (prog > 0.04f) {
+            drawTextWithPreset(g, text, x + slideOffset * (1f - prog), y, withAlpha(color, prog), current);
+        }
     }
 
-    private ColorOption[] getPaletteForSlot(int slot) { return switch (slot) { case 0 -> MAIN_BG_COLORS; case 1 -> ACCENT_COLORS; case 2 -> CARD_BG_COLORS; default -> OUTLINE_COLORS; }; }
-    private int getSelectedColorForSlot(int slot) { return switch (slot) { case 0 -> MAIN_BG_COLORS[mainBgColorIndex].color; case 1 -> ACCENT_COLORS[accentColorIndex].color; case 2 -> CARD_BG_COLORS[cardBgColorIndex].color; default -> getOutlineColor(); }; }
-    private void setSelectedIndexForSlot(int slot, int index) { switch (slot) { case 0 -> mainBgColorIndex = index; case 1 -> accentColorIndex = index; case 2 -> cardBgColorIndex = index; case 3 -> outlineColorIndex = index; } }
+    private ColorOption[] getPaletteForSlot(int slot) {
+        return switch (slot) {
+            case 0 -> MAIN_BG_COLORS;
+            case 1 -> ACCENT_COLORS;
+            case 2 -> CARD_BG_COLORS;
+            default -> OUTLINE_COLORS;
+        };
+    }
+
+    private int getSelectedColorForSlot(int slot) {
+        return switch (slot) {
+            case 0 -> MAIN_BG_COLORS[mainBgColorIndex].color;
+            case 1 -> ACCENT_COLORS[accentColorIndex].color;
+            case 2 -> CARD_BG_COLORS[cardBgColorIndex].color;
+            default -> getOutlineColor();
+        };
+    }
+
+    private void setSelectedIndexForSlot(int slot, int index) {
+        switch (slot) {
+            case 0 -> mainBgColorIndex = index;
+            case 1 -> accentColorIndex = index;
+            case 2 -> cardBgColorIndex = index;
+            case 3 -> outlineColorIndex = index;
+        }
+    }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
@@ -237,46 +302,77 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseClicked(event, doubleClick);
+        }
 
         boolean mirrored = isMirrored();
         int sidebarX = mirrored ? (BASE_WIDTH - SIDEBAR_WIDTH) : 0;
         int contentX = mirrored ? 0 : SIDEBAR_WIDTH;
         int contentW = BASE_WIDTH - SIDEBAR_WIDTH;
 
+        // Если открыт выпадающий список цветов в Settings — сначала проверяем клик по нему
         if (selectedCategory == Category.SETTINGS && openColorDropdown != -1) {
-            int cardX = contentX + 10; int cardW = contentW - 20; int themeY = 104;
-            int colW = (cardW - 20 - 6) / 2; int col = openColorDropdown % 2; int row = openColorDropdown / 2;
-            int bx = cardX + 10 + col * (colW + 6); int by = themeY + 21 + row * 22;
+            int cardX = contentX + 10;
+            int cardW = contentW - 20;
+            int themeY = 104;
+            int colW = (cardW - 20 - 6) / 2;
+            int col = openColorDropdown % 2;
+            int row = openColorDropdown / 2;
+            int bx = cardX + 10 + col * (colW + 6);
+            int by = themeY + 21 + row * 22;
+
             ColorOption[] palette = getPaletteForSlot(openColorDropdown);
-            int dropX = bx + colW - 86; int dropY = by + 19; int dropW = 86; int itemH = 14; int dropH = palette.length * itemH + 4;
+            int dropX = bx + colW - 86;
+            int dropY = by + 19;
+            int dropW = 86;
+            int itemH = 14;
+            int dropH = palette.length * itemH + 4;
 
             if (isInside(lx, ly, dropX, dropY, dropW, dropH)) {
                 int clickedIdx = (int) ((ly - dropY - 2) / itemH);
                 if (clickedIdx >= 0 && clickedIdx < palette.length) {
                     setSelectedIndexForSlot(openColorDropdown, clickedIdx);
-                    openColorDropdown = -1; playGuiSound();
+                    openColorDropdown = -1;
+                    playGuiSound();
                 }
                 return true;
-            } else { openColorDropdown = -1; }
+            } else {
+                openColorDropdown = -1;
+            }
         }
 
+        // Клик по категориям в сайдбаре
         int catY = 48;
         for (Category cat : Category.values()) {
             int itemY = (cat == Category.SETTINGS) ? (BASE_HEIGHT - 32) : catY;
             if (isInside(lx, ly, sidebarX + 8, itemY - 4, SIDEBAR_WIDTH - 16, 22)) {
                 if (selectedCategory != cat) {
-                    selectedCategory = cat; searchQuery = ""; searchFocused = false; openColorDropdown = -1; playGuiSound();
+                    selectedCategory = cat;
+                    searchQuery = "";
+                    searchFocused = false;
+                    openColorDropdown = -1;
+                    playGuiSound();
                 }
                 return true;
             }
-            if (cat != Category.SETTINGS) catY += 28;
+            if (cat != Category.SETTINGS) {
+                catY += 28;
+            }
         }
 
-        int topY = 10; int searchW = contentW - 20; int searchX = contentX + 10;
+        int topY = 10;
+        int searchW = contentW - 20;
+        int searchX = contentX + 10;
 
         if (selectedCategory != Category.SETTINGS) {
-            if (isInside(lx, ly, searchX, topY, searchW, 20)) { searchFocused = true; playGuiSound(); return true; } else searchFocused = false;
+            if (isInside(lx, ly, searchX, topY, searchW, 20)) {
+                searchFocused = true;
+                playGuiSound();
+                return true;
+            } else {
+                searchFocused = false;
+            }
 
             int modY = 48;
             for (VisualModule mod : MODULES) {
@@ -284,78 +380,129 @@ public class ClickGuiScreen extends Screen {
                 if (searchQuery.isEmpty() && mod.category != selectedCategory) continue;
                 if (!searchQuery.isEmpty() && !matchesSearch) continue;
 
-                int cardX = contentX + 10; int cardW = contentW - 20; int cardH = 38;
+                int cardX = contentX + 10;
+                int cardW = contentW - 20;
                 
-                if (isInside(lx, ly, cardX, modY, cardW, cardH)) {
-                    // Кнопка бинда (справа)
+                // --- НОВОЕ: Обработка кликов ---
+                if (isInside(lx, ly, cardX, modY, cardW, 38)) {
+                    // Клик по кнопке бинда [...]
                     if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) {
                         listeningModule = mod;
                         playGuiSound();
                         return true;
                     }
-                    // Клик по чекбоксу (включение)
+                    // Клик по чекбоксу
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
                         if (mod.name.equals("KillAura")) KillAuraModule.enabled = mod.enabled;
                         playGuiSound();
                         return true;
                     }
-                    // Клик по остальной части карточки (раскрытие)
+                    // Клик по остальной карточке (раскрыть/скрыть)
                     mod.expanded = !mod.expanded;
                     playGuiSound();
                     return true;
                 }
-
+                
                 modY += 44;
+
+                // --- НОВОЕ: Клики по поднастройкам ---
                 if (mod.expanded) {
-                    // Обработка кликов по поднастройкам
                     int subY = modY - 5;
                     if (mod.name.equals("KillAura")) {
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 100, 15)) {
-                            KillAuraModule.rotationMode = (KillAuraModule.rotationMode + 1) % 2; // Normal <-> Snap
-                            playGuiSound(); return true;
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 100, 15)) { 
+                            KillAuraModule.rotationMode = (KillAuraModule.rotationMode + 1) % 2; 
+                            playGuiSound(); return true; 
                         }
-                        if (isInside(lx, ly, cardX + 10, subY + 20, 100, 15)) {
-                            KillAuraModule.onlyCriticals = !KillAuraModule.onlyCriticals;
-                            playGuiSound(); return true;
+                        if (isInside(lx, ly, cardX + 10, subY + 20, 100, 15)) { 
+                            KillAuraModule.onlyCriticals = !KillAuraModule.onlyCriticals; 
+                            playGuiSound(); return true; 
                         }
-                        if (isInside(lx, ly, cardX + 10, subY + 35, 100, 15)) {
-                            KillAuraModule.onlySword = !KillAuraModule.onlySword;
-                            playGuiSound(); return true;
+                        if (isInside(lx, ly, cardX + 10, subY + 35, 100, 15)) { 
+                            KillAuraModule.onlySword = !KillAuraModule.onlySword; 
+                            playGuiSound(); return true; 
                         }
                     }
-                    modY += 75; // Смещаем остальные модули вниз
+                    modY += 75;
                 }
             }
         } else {
-            int cardX = contentX + 10; int cardW = contentW - 20;
-            int fontY = 44; int fBtnW = (cardW - 20 - 16) / 5;
+            int cardX = contentX + 10;
+            int cardW = contentW - 20;
+
+            // 1. Выбор шрифта (2 ряда по 5 штук = 10 шрифтов с картинки)
+            int fontY = 44;
+            int fBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < FONT_PRESETS.length; i++) {
-                int r = i / 5; int c = i % 5; int bx = cardX + 10 + c * (fBtnW + 4); int by = fontY + 17 + r * 18;
+                int r = i / 5;
+                int c = i % 5;
+                int bx = cardX + 10 + c * (fBtnW + 4);
+                int by = fontY + 17 + r * 18;
                 if (isInside(lx, ly, bx, by, fBtnW, 15)) {
                     if (fontStyleIndex != i) {
-                        prevFontStyleIndex = fontStyleIndex; fontAnimDir = (i > fontStyleIndex) ? 1 : -1;
-                        fontStyleIndex = i; fontAnimStartMs = System.currentTimeMillis(); playGuiSound();
+                        prevFontStyleIndex = fontStyleIndex;
+                        fontAnimDir = (i > fontStyleIndex) ? 1 : -1;
+                        fontStyleIndex = i;
+                        fontAnimStartMs = System.currentTimeMillis();
+                        playGuiSound();
                     }
                     return true;
                 }
             }
-            int themeY = 104; int colW = (cardW - 20 - 6) / 2;
+
+            // 2. 4 кнопки цветов (Основной фон, Акцент/Текст, Подфон, Обводка)
+            int themeY = 104;
+            int colW = (cardW - 20 - 6) / 2;
             for (int slot = 0; slot < 4; slot++) {
-                int col = slot % 2; int row = slot / 2; int bx = cardX + 10 + col * (colW + 6); int by = themeY + 21 + row * 22;
-                if (isInside(lx, ly, bx, by, colW, 18)) { openColorDropdown = (openColorDropdown == slot) ? -1 : slot; playGuiSound(); return true; }
+                int col = slot % 2;
+                int row = slot / 2;
+                int bx = cardX + 10 + col * (colW + 6);
+                int by = themeY + 21 + row * 22;
+                if (isInside(lx, ly, bx, by, colW, 18)) {
+                    openColorDropdown = (openColorDropdown == slot) ? -1 : slot;
+                    playGuiSound();
+                    return true;
+                }
             }
+
+            // 3. Масштаб меню
             int scaleY = 178;
-            if (isInside(lx, ly, cardX + cardW - 76, scaleY + 6, 20, 17)) { scale = Math.max(0.7f, Math.round((scale - 0.1f) * 10f) / 10f); clampPosition(); guiX = savedX; guiY = savedY; playGuiSound(); return true; }
-            if (isInside(lx, ly, cardX + cardW - 30, scaleY + 6, 20, 17)) { scale = Math.min(1.5f, Math.round((scale + 0.1f) * 10f) / 10f); clampPosition(); guiX = savedX; guiY = savedY; playGuiSound(); return true; }
+            if (isInside(lx, ly, cardX + cardW - 76, scaleY + 6, 20, 17)) {
+                scale = Math.max(0.7f, Math.round((scale - 0.1f) * 10f) / 10f);
+                clampPosition();
+                guiX = savedX;
+                guiY = savedY;
+                playGuiSound();
+                return true;
+            }
+            if (isInside(lx, ly, cardX + cardW - 30, scaleY + 6, 20, 17)) {
+                scale = Math.min(1.5f, Math.round((scale + 0.1f) * 10f) / 10f);
+                clampPosition();
+                guiX = savedX;
+                guiY = savedY;
+                playGuiSound();
+                return true;
+            }
+
+            // 4. GUI Sound
             int soundY = 214;
-            if (isInside(lx, ly, cardX + cardW - 46, soundY + 5, 36, 15)) { guiSoundEnabled = !guiSoundEnabled; playGuiSound(); return true; }
+            if (isInside(lx, ly, cardX + cardW - 46, soundY + 5, 36, 15)) {
+                guiSoundEnabled = !guiSoundEnabled;
+                playGuiSound();
+                return true;
+            }
             int sBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < SOUND_PRESETS.length; i++) {
                 int sbx = cardX + 10 + i * (sBtnW + 4);
-                if (isInside(lx, ly, sbx, soundY + 25, sBtnW, 16)) { guiSoundIndex = i; guiSoundEnabled = true; playGuiSound(); return true; }
+                if (isInside(lx, ly, sbx, soundY + 25, sBtnW, 16)) {
+                    guiSoundIndex = i;
+                    guiSoundEnabled = true;
+                    playGuiSound();
+                    return true;
+                }
             }
         }
+
         return true;
     }
 
@@ -364,7 +511,9 @@ public class ClickGuiScreen extends Screen {
         if (this.dragging && event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             savedX = (float) (event.x() - dragOffsetX);
             savedY = (float) (event.y() - dragOffsetY);
-            clampPosition(); this.guiX = savedX; this.guiY = savedY;
+            clampPosition();
+            this.guiX = savedX;
+            this.guiY = savedY;
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -372,21 +521,32 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) this.dragging = false;
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
+            this.dragging = false;
+        }
         return super.mouseReleased(event);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        int bgMain = getMainBgColor(); int bgSidebar = getSidebarBgColor(); int accent = getAccentColor();
-        int accentSoft = getAccentSoftColor(); int cardBg = getCardBgColor(); int outline = getOutlineColor();
-        float animY = getAnimatedY(); boolean mirrored = isMirrored();
-        double localMouseX = (mouseX - guiX) / scale; double localMouseY = (mouseY - animY) / scale;
+        int bgMain = getMainBgColor();
+        int bgSidebar = getSidebarBgColor();
+        int accent = getAccentColor();
+        int accentSoft = getAccentSoftColor();
+        int cardBg = getCardBgColor();
+        int outline = getOutlineColor();
+
+        float animY = getAnimatedY();
+        boolean mirrored = isMirrored();
+
+        double localMouseX = (mouseX - guiX) / scale;
+        double localMouseY = (mouseY - animY) / scale;
 
         g.pose().pushMatrix();
         g.pose().translate(guiX, animY);
         g.pose().scale(scale, scale);
 
+        // Основной фон окна и полная скруглённая обводка
         drawFastRoundedRect(g, 0, 0, BASE_WIDTH, BASE_HEIGHT, 9, bgMain);
         drawFullRoundedOutline(g, 0, 0, BASE_WIDTH, BASE_HEIGHT, 9, outline);
 
@@ -395,6 +555,7 @@ public class ClickGuiScreen extends Screen {
         int contentW = BASE_WIDTH - SIDEBAR_WIDTH;
 
         drawFastSidebar(g, sidebarX, 0, SIDEBAR_WIDTH, BASE_HEIGHT, 9, bgSidebar, mirrored);
+
         int dividerX = mirrored ? contentW : SIDEBAR_WIDTH;
         g.fill(dividerX, 0, dividerX + 1, BASE_HEIGHT, 0x1FFFFFFF);
 
@@ -405,7 +566,10 @@ public class ClickGuiScreen extends Screen {
         for (Category cat : Category.values()) {
             boolean isSettings = (cat == Category.SETTINGS);
             int itemY = isSettings ? (BASE_HEIGHT - 32) : catY;
-            if (isSettings) g.fill(sidebarX + 10, itemY - 10, sidebarX + SIDEBAR_WIDTH - 10, itemY - 9, 0x1FFFFFFF);
+
+            if (isSettings) {
+                g.fill(sidebarX + 10, itemY - 10, sidebarX + SIDEBAR_WIDTH - 10, itemY - 9, 0x1FFFFFFF);
+            }
 
             boolean active = (cat == selectedCategory);
             boolean hovered = isInside(localMouseX, localMouseY, sidebarX + 8, itemY - 4, SIDEBAR_WIDTH - 16, 22);
@@ -417,17 +581,28 @@ public class ClickGuiScreen extends Screen {
             } else if (hovered) {
                 drawFastRoundedRect(g, sidebarX + 8, itemY - 4, SIDEBAR_WIDTH - 16, 22, 6, 0x16FFFFFF);
             }
-            drawStyledText(g, cat.title, sidebarX + 18, itemY + 3, active ? accent : (hovered ? 0xFFE4E4E7 : 0xFF9CA3AF));
-            if (!isSettings) catY += 28;
+
+            int textColor = active ? accent : (hovered ? 0xFFE4E4E7 : 0xFF9CA3AF);
+            drawStyledText(g, cat.title, sidebarX + 18, itemY + 3, textColor);
+
+            if (!isSettings) {
+                catY += 28;
+            }
         }
 
-        int topY = 10; int searchW = contentW - 20; int searchX = contentX + 10;
+        int topY = 10;
+        int searchW = contentW - 20;
+        int searchX = contentX + 10;
 
         if (selectedCategory != Category.SETTINGS) {
             drawFastRoundedRect(g, searchX, topY, searchW, 20, 6, cardBg);
-            if (searchFocused) drawFullRoundedOutline(g, searchX, topY, searchW, 20, 6, outline);
+            if (searchFocused) {
+                drawFullRoundedOutline(g, searchX, topY, searchW, 20, 6, outline);
+            }
             String displaySearch = searchQuery.isEmpty() && !searchFocused ? "Search..." : searchQuery + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-            drawStyledText(g, displaySearch, searchX + 8, topY + 6, searchQuery.isEmpty() && !searchFocused ? 0xFF71717A : 0xFFFFFFFF);
+            int searchTextColor = searchQuery.isEmpty() && !searchFocused ? 0xFF71717A : 0xFFFFFFFF;
+            drawStyledText(g, displaySearch, searchX + 8, topY + 6, searchTextColor);
+
             g.fill(contentX, 38, contentX + contentW, 39, 0x1FFFFFFF);
 
             int modY = 48;
@@ -436,30 +611,36 @@ public class ClickGuiScreen extends Screen {
                 if (searchQuery.isEmpty() && mod.category != selectedCategory) continue;
                 if (!searchQuery.isEmpty() && !matchesSearch) continue;
 
-                int cardX = contentX + 10; int cardW = contentW - 20; int cardH = 38;
+                int cardX = contentX + 10;
+                int cardW = contentW - 20;
+                int cardH = 38;
                 boolean modHovered = isInside(localMouseX, localMouseY, cardX, modY, cardW, cardH);
 
                 int cBg = mod.enabled ? brighten(cardBg, 10) : (modHovered ? brighten(cardBg, 5) : cardBg);
                 drawFastRoundedRect(g, cardX, modY, cardW, cardH, 7, cBg);
-                if (mod.enabled) drawFullRoundedOutline(g, cardX, modY, cardW, cardH, 7, outline);
+                if (mod.enabled) {
+                    drawFullRoundedOutline(g, cardX, modY, cardW, cardH, 7, outline);
+                }
 
-                // Квадратик чекбокса
+                // --- НОВОЕ: Квадратик чекбокса и кнопка бинда ---
                 drawFastRoundedRect(g, cardX + 10, modY + 13, 12, 12, 3, mod.enabled ? accent : 0xFF333333);
                 if (mod.enabled) g.fill(cardX + 13, modY + 16, cardX + 19, modY + 22, 0xFF000000);
 
                 String diamond = mod.enabled ? "✦ " : "✧ ";
-                drawStyledText(g, diamond + mod.name, cardX + 28, modY + 8, mod.enabled ? accent : 0xFFA1A1AA);
+                int titleColor = mod.enabled ? accent : 0xFFA1A1AA;
+                drawStyledText(g, diamond + mod.name, cardX + 28, modY + 8, titleColor);
                 drawStyledText(g, mod.description, cardX + 28, modY + 21, 0xFF9CA3AF);
 
-                // Кнопка бинда [...]
+                // Кнопка бинда
                 int bindBtnX = cardX + cardW - 25;
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
-                String bindText = mod.boundKey == -1 ? "..." : InputConstants.getKey(mod.boundKey, -1).getDisplayName().getString();
+                String bindText = mod.boundKey == -1 ? "..." : InputConstants.Type.KEYSYM.getOrCreate(mod.boundKey).getDisplayName().getString();
                 drawStyledText(g, bindText, bindBtnX + 4, modY + 15, 0xFFFFFFFF);
+                // ------------------------------------------------
 
                 modY += 44;
 
-                // Отрисовка поднастроек
+                // --- НОВОЕ: Отрисовка поднастроек ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
@@ -479,39 +660,58 @@ public class ClickGuiScreen extends Screen {
         } else {
             drawStyledText(g, "Settings", contentX + 12, topY + 6, 0xFFFFFFFF);
             g.fill(contentX, 38, contentX + contentW, 39, 0x1FFFFFFF);
-            
-            // ... (Здесь твой полный код отрисовки Settings: шрифты, цвета, масштаб, звуки) ...
-            // Я оставил его без изменений, он идет сразу после этого блока.
+
             int cardX = contentX + 10;
             int cardW = contentW - 20;
+
+            // 1. Блок шрифтов
             int fontY = 44;
             drawFastRoundedRect(g, cardX, fontY, cardW, 55, 7, cardBg);
             drawStyledText(g, "Шрифт: " + FONT_PRESETS[fontStyleIndex].name, cardX + 10, fontY + 5, 0xFFE4E4E7);
             int fBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < FONT_PRESETS.length; i++) {
-                int r = i / 5; int c = i % 5; int bx = cardX + 10 + c * (fBtnW + 4); int by = fontY + 17 + r * 18;
-                boolean sel = (i == fontStyleIndex); boolean hov = isInside(localMouseX, localMouseY, bx, by, fBtnW, 15);
+                int r = i / 5;
+                int c = i % 5;
+                int bx = cardX + 10 + c * (fBtnW + 4);
+                int by = fontY + 17 + r * 18;
+                boolean sel = (i == fontStyleIndex);
+                boolean hov = isInside(localMouseX, localMouseY, bx, by, fBtnW, 15);
                 drawFastRoundedRect(g, bx, by, fBtnW, 15, 4, sel ? accentSoft : (hov ? brighten(cardBg, 14) : brighten(cardBg, 7)));
                 if (sel) drawFullRoundedOutline(g, bx, by, fBtnW, 15, 4, outline);
+
                 String shortName = FONT_PRESETS[i].name.split(" ")[0];
                 if (shortName.length() > 6) shortName = shortName.substring(0, 6) + ".";
                 drawStyledText(g, shortName, bx + 4, by + 4, sel ? accent : 0xFFA1A1AA);
             }
+
+            // 2. Блок 4-компонентной цветовой темы с выпадающими списками
             int themeY = 104;
             drawFastRoundedRect(g, cardX, themeY, cardW, 69, 7, cardBg);
             drawStyledText(g, "Цветовая палитра (нажми на квадрат)", cardX + 10, themeY + 6, 0xFFE4E4E7);
+
             String[] slotLabels = {"Основной фон", "Акцент / Текст", "Подфон", "Обводка"};
             int colW = (cardW - 20 - 6) / 2;
             for (int slot = 0; slot < 4; slot++) {
-                int col = slot % 2; int row = slot / 2; int bx = cardX + 10 + col * (colW + 6); int by = themeY + 21 + row * 22;
+                int col = slot % 2;
+                int row = slot / 2;
+                int bx = cardX + 10 + col * (colW + 6);
+                int by = themeY + 21 + row * 22;
                 boolean activeDrop = (openColorDropdown == slot);
+
                 drawFastRoundedRect(g, bx, by, colW, 18, 5, brighten(cardBg, 8));
-                if (activeDrop) drawFullRoundedOutline(g, bx, by, colW, 18, 5, outline);
+                if (activeDrop) {
+                    drawFullRoundedOutline(g, bx, by, colW, 18, 5, outline);
+                }
                 drawStyledText(g, slotLabels[slot], bx + 6, by + 5, 0xFFD4D4D8);
-                int sqX = bx + colW - 16; int sqY = by + 3; int previewColor = (getSelectedColorForSlot(slot) | 0xFF000000);
+
+                int sqX = bx + colW - 16;
+                int sqY = by + 3;
+                int previewColor = (getSelectedColorForSlot(slot) | 0xFF000000);
                 drawFastRoundedRect(g, sqX, sqY, 12, 12, 3, previewColor);
                 drawFullRoundedOutline(g, sqX, sqY, 12, 12, 3, 0x66FFFFFF);
             }
+
+            // 3. Масштаб меню
             int scaleY = 178;
             drawFastRoundedRect(g, cardX, scaleY, cardW, 30, 7, cardBg);
             drawStyledText(g, "Масштаб меню", cardX + 10, scaleY + 11, 0xFFE4E4E7);
@@ -520,12 +720,16 @@ public class ClickGuiScreen extends Screen {
             drawStyledText(g, String.format("%.1fx", scale), cardX + cardW - 52, scaleY + 11, accent);
             drawFastRoundedRect(g, cardX + cardW - 30, scaleY + 6, 20, 17, 4, brighten(cardBg, 10));
             drawStyledText(g, "+", cardX + cardW - 23, scaleY + 11, 0xFFFFFFFF);
+
+            // 4. GUI Sound
             int soundY = 214;
             drawFastRoundedRect(g, cardX, soundY, cardW, 47, 7, cardBg);
             drawStyledText(g, "GUI Sound", cardX + 10, soundY + 8, 0xFFE4E4E7);
+
             drawFastRoundedRect(g, cardX + cardW - 46, soundY + 5, 36, 15, 7, guiSoundEnabled ? accentSoft : brighten(cardBg, 10));
             int knobX = guiSoundEnabled ? (cardX + cardW - 24) : (cardX + cardW - 44);
             drawFastRoundedRect(g, knobX, soundY + 7, 11, 11, 5, guiSoundEnabled ? accent : 0xFF71717A);
+
             int sBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < SOUND_PRESETS.length; i++) {
                 int sbx = cardX + 10 + i * (sBtnW + 4);
@@ -535,64 +739,112 @@ public class ClickGuiScreen extends Screen {
                 String sLabel = SOUND_PRESETS[i].name.equals("Soft Click") ? "Soft" : SOUND_PRESETS[i].name;
                 drawStyledText(g, sLabel, sbx + 5, soundY + 29, sel ? accent : 0xFFA1A1AA);
             }
+            // Отрисовка открытого выпадающего списка цветов поверх всех карточек
             if (openColorDropdown != -1) {
                 ColorOption[] palette = getPaletteForSlot(openColorDropdown);
-                int col = openColorDropdown % 2; int row = openColorDropdown / 2;
-                int bx = cardX + 10 + col * (colW + 6); int by = themeY + 21 + row * 22;
-                int dropX = bx + colW - 86; int dropY = by + 19; int dropW = 86; int itemH = 14; int dropH = palette.length * itemH + 4;
+                int col = openColorDropdown % 2;
+                int row = openColorDropdown / 2;
+                int bx = cardX + 10 + col * (colW + 6);
+                int by = themeY + 21 + row * 22;
+
+                int dropX = bx + colW - 86;
+                int dropY = by + 19;
+                int dropW = 86;
+                int itemH = 14;
+                int dropH = palette.length * itemH + 4;
+
                 drawFastRoundedRect(g, dropX, dropY, dropW, dropH, 5, 0xF8101014);
                 drawFullRoundedOutline(g, dropX, dropY, dropW, dropH, 5, outline);
+
                 for (int i = 0; i < palette.length; i++) {
                     int iy = dropY + 2 + i * itemH;
                     boolean itemHov = isInside(localMouseX, localMouseY, dropX + 2, iy, dropW - 4, itemH);
-                    if (itemHov) drawFastRoundedRect(g, dropX + 2, iy, dropW - 4, itemH, 3, accentSoft);
+                    if (itemHov) {
+                        drawFastRoundedRect(g, dropX + 2, iy, dropW - 4, itemH, 3, accentSoft);
+                    }
                     int dotColor = (i == 0 && openColorDropdown == 3) ? accent : (palette[i].color | 0xFF000000);
                     drawFastRoundedRect(g, dropX + 5, iy + 3, 8, 8, 2, dotColor);
                     drawStyledText(g, palette[i].name, dropX + 16, iy + 3, itemHov ? 0xFFFFFFFF : 0xFFD4D4D8);
                 }
             }
         }
+
         g.pose().popMatrix();
     }
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (searchFocused && event.codepoint() >= 32) { searchQuery += Character.toString(event.codepoint()); return true; }
+        if (searchFocused && event.codepoint() >= 32) {
+            searchQuery += Character.toString(event.codepoint());
+            return true;
+        }
         return super.charTyped(event);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        // Обработка бинда
+        // --- НОВОЕ: Обработка нажатия клавиши для бинда ---
         if (listeningModule != null) {
-            if (event.key() == InputConstants.KEY_ESCAPE) listeningModule.boundKey = -1;
-            else listeningModule.boundKey = event.key();
+            if (event.key() == InputConstants.KEY_ESCAPE) {
+                listeningModule.boundKey = -1;
+            } else {
+                listeningModule.boundKey = event.key();
+            }
             listeningModule = null;
             playGuiSound();
             return true;
         }
 
         if (searchFocused) {
-            if (event.key() == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) { searchQuery = searchQuery.substring(0, searchQuery.length() - 1); return true; }
-            if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) { searchFocused = false; return true; }
+            if (event.key() == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
+                searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) {
+                searchFocused = false;
+                return true;
+            }
         }
-        if (event.key() == InputConstants.KEY_ESCAPE && openColorDropdown != -1) { openColorDropdown = -1; return true; }
+        if (event.key() == InputConstants.KEY_ESCAPE && openColorDropdown != -1) {
+            openColorDropdown = -1;
+            return true;
+        }
         return super.keyPressed(event);
     }
 
     @Override
-    public boolean isPauseScreen() { return false; }
+    public boolean isPauseScreen() {
+        return false;
+    }
 
-    private boolean isInside(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
-    private int withAlpha(int color, float alphaFactor) { int a = (color >>> 24) & 0xFF; int newA = Math.max(0, Math.min(255, Math.round(a * alphaFactor))); return (newA << 24) | (color & 0x00FFFFFF); }
-    private int brighten(int color, int amount) { int a = (color >>> 24) & 0xFF; int r = Math.min(255, Math.max(0, ((color >>> 16) & 0xFF) + amount)); int g = Math.min(255, Math.max(0, ((color >>> 8) & 0xFF) + amount)); int b = Math.min(255, Math.max(0, (color & 0xFF) + amount)); return (a << 24) | (r << 16) | (g << 8) | b; }
+    private boolean isInside(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
+    private int withAlpha(int color, float alphaFactor) {
+        int a = (color >>> 24) & 0xFF;
+        int newA = Math.max(0, Math.min(255, Math.round(a * alphaFactor)));
+        return (newA << 24) | (color & 0x00FFFFFF);
+    }
+
+    private int brighten(int color, int amount) {
+        int a = (color >>> 24) & 0xFF;
+        int r = Math.min(255, Math.max(0, ((color >>> 16) & 0xFF) + amount));
+        int g = Math.min(255, Math.max(0, ((color >>> 8) & 0xFF) + amount));
+        int b = Math.min(255, Math.max(0, (color & 0xFF) + amount));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
 
     private void drawFastRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w / 2, h / 2));
-        if (r <= 0) { g.fill(x, y, x + w, y + h, color); return; }
+        if (r <= 0) {
+            g.fill(x, y, x + w, y + h, color);
+            return;
+        }
         g.fill(x, y + r, x + w, y + h - r, color);
         for (int i = 0; i < r; i++) {
-            float dy = r - i - 0.5f; int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+            float dy = r - i - 0.5f;
+            int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
             g.fill(x + dx, y + i, x + w - dx, y + i + 1, color);
             g.fill(x + dx, y + h - 1 - i, x + w - dx, y + h - i, color);
         }
@@ -602,8 +854,10 @@ public class ClickGuiScreen extends Screen {
         r = Math.min(r, Math.min(w / 2, h / 2));
         g.fill(x, y + r, x + w, y + h - r, color);
         for (int i = 0; i < r; i++) {
-            float dy = r - i - 0.5f; int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
-            int left = roundRight ? x : (x + dx); int right = roundRight ? (x + w - dx) : (x + w);
+            float dy = r - i - 0.5f;
+            int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+            int left = roundRight ? x : (x + dx);
+            int right = roundRight ? (x + w - dx) : (x + w);
             g.fill(left, y + i, right, y + i + 1, color);
             g.fill(left, y + h - 1 - i, right, y + h - i, color);
         }
@@ -611,29 +865,84 @@ public class ClickGuiScreen extends Screen {
 
     private void drawFullRoundedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w / 2, h / 2));
-        if (r <= 0) { g.fill(x, y, x + w, y + 1, color); g.fill(x, y + h - 1, x + w, y + h, color); g.fill(x, y, x + 1, y + h, color); g.fill(x + w - 1, y, x + w, y + h, color); return; }
-        g.fill(x + r, y, x + w - r, y + 1, color); g.fill(x + r, y + h - 1, x + w - r, y + h, color); g.fill(x, y + r, x + 1, y + h - r, color); g.fill(x + w - 1, y + r, x + w, y + h - r, color);
+        if (r <= 0) {
+            g.fill(x, y, x + w, y + 1, color);
+            g.fill(x, y + h - 1, x + w, y + h, color);
+            g.fill(x, y, x + 1, y + h, color);
+            g.fill(x + w - 1, y, x + w, y + h, color);
+            return;
+        }
+        g.fill(x + r, y, x + w - r, y + 1, color);
+        g.fill(x + r, y + h - 1, x + w - r, y + h, color);
+        g.fill(x, y + r, x + 1, y + h - r, color);
+        g.fill(x + w - 1, y + r, x + w, y + h - r, color);
+
         int prevDx = r;
         for (int i = 0; i < r; i++) {
-            float dy = r - i - 0.5f; int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy))); int span = Math.max(1, prevDx - dx);
-            g.fill(x + dx, y + i, x + dx + span, y + i + 1, color); g.fill(x + w - dx - span, y + i, x + w - dx, y + i + 1, color);
-            g.fill(x + dx, y + h - 1 - i, x + dx + span, y + h - i, color); g.fill(x + w - dx - span, y + h - 1 - i, x + w - dx, y + h - i, color); prevDx = dx;
+            float dy = r - i - 0.5f;
+            int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+            int span = Math.max(1, prevDx - dx);
+            g.fill(x + dx, y + i, x + dx + span, y + i + 1, color);
+            g.fill(x + w - dx - span, y + i, x + w - dx, y + i + 1, color);
+            g.fill(x + dx, y + h - 1 - i, x + dx + span, y + h - i, color);
+            g.fill(x + w - dx - span, y + h - 1 - i, x + w - dx, y + h - i, color);
+            prevDx = dx;
         }
     }
 
-    public enum Category { COMBAT("Combat"), MOVEMENT("Movement"), RENDER("Render"), HUD("Hud"), SETTINGS("Settings"); final String title; Category(String title) { this.title = title; } }
+    public enum Category {
+        COMBAT("Combat"),
+        MOVEMENT("Movement"),
+        RENDER("Render"),
+        HUD("Hud"),
+        SETTINGS("Settings");
+
+        final String title;
+        Category(String title) { this.title = title; }
+    }
 
     public static class VisualModule {
-        public final String name; public final String description; public final Category category; public boolean enabled;
-        public int boundKey = -1; // Кнопка бинда
-        public boolean expanded = false; // Раскрыты ли настройки
+        public final String name;
+        public final String description;
+        public final Category category;
+        public boolean enabled;
+        
+        // --- НОВОЕ: Поля для биндов и поднастроек ---
+        public int boundKey = -1;
+        public boolean expanded = false;
 
         public VisualModule(String name, String description, Category category, boolean enabled) {
-            this.name = name; this.description = description; this.category = category; this.enabled = enabled;
+            this.name = name;
+            this.description = description;
+            this.category = category;
+            this.enabled = enabled;
         }
     }
 
     private record ColorOption(String name, int color) {}
     private record FontPreset(String name, float scale, boolean bold, boolean shadow) {}
     private record SoundPreset(String name, String soundId, float pitch) {}
+
+    // --- НОВОЕ: Возвращаем методы, которые нужны для HudRenderer и HudEditScreen ---
+    public static boolean isModuleEnabled(String name) {
+        for (VisualModule mod : MODULES) {
+            if (mod.name.equals(name)) return mod.enabled;
+        }
+        return false;
+    }
+
+    public static int getCurrentAccentColor() {
+        return ACCENT_COLORS[accentColorIndex].color;
+    }
+
+    public static int getCurrentCardBgColor() {
+        return CARD_BG_COLORS[cardBgColorIndex].color;
+    }
+
+    public static int getCurrentOutlineColor() {
+        if (outlineColorIndex == 0) {
+            return (0xCC << 24) | (getCurrentAccentColor() & 0x00FFFFFF);
+        }
+        return OUTLINE_COLORS[outlineColorIndex].color;
+    }
 }
