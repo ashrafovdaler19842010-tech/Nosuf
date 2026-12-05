@@ -108,7 +108,7 @@ public class HudEditScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.key() == InputConstants.KEY_ESCAPE) {
-            Minecraft.getInstance().setScreen(new ClickGuiScreen());
+            Minecraft.getInstance().gui.setScreen(new ClickGuiScreen());
             return true;
         }
         return super.keyPressed(event);
