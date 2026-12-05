@@ -18,9 +18,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class TemplateModClient implements ClientModInitializer {
-    
     private static boolean wasMiddleDown = false;
     private static final Set<Integer> pressedKeys = new HashSet<>();
+    private static boolean wasFreeLookKeyDown = false;
 
     @Override
     public void onInitializeClient() {
@@ -30,17 +30,22 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
-        // Запуск HUD
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            // Если открыт чат или меню — ничего не делаем
             if (client.player == null || client.gui.screen() != null) return;
 
-            // 1. Тик килки
+            // === 8) Управление Free Look (Left Alt) ===
+            boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
+            if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
+                KillAuraModule.toggleFreeLook(client);
+            }
+            wasFreeLookKeyDown = isFreeLookKeyDown;
+
+            // === Тик KillAura ===
             KillAuraModule.tick();
 
-            // 2. Обработка биндов (нажатий клавиш)
+            // === Бинды ===
             for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                 if (mod.boundKey != -1) {
                     boolean isDown = InputConstants.isKeyDown(mod.boundKey);
@@ -54,10 +59,9 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
-            // 3. Средняя кнопка мыши (Добавление в друзья)
+            // === Средняя кнопка мыши (друзья) ===
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
-                // В 26.3 используем hitResult для точного таргета
                 if (client.hitResult instanceof EntityHitResult entityHit) {
                     Entity target = entityHit.getEntity();
                     if (target instanceof LivingEntity && target != client.player) {
@@ -75,7 +79,7 @@ public class TemplateModClient implements ClientModInitializer {
             wasMiddleDown = isMiddleDown;
         });
 
-        // Открытие GUI по команде (nosuf)
+        // === Открытие GUI ===
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
