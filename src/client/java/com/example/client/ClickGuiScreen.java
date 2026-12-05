@@ -40,11 +40,11 @@ public class ClickGuiScreen extends Screen {
     private static Category selectedCategory = Category.COMBAT;
     public static final List<VisualModule> MODULES = new ArrayList<>();
     
-    // --- НОВОЕ: Переменная для бинда ---
+    // --- Переменная для бинда ---
     private static VisualModule listeningModule = null;
 
     static {
-        // --- НОВОЕ: Добавили KillAura сюда ---
+        // --- Добавили KillAura сюда ---
         MODULES.add(new VisualModule("KillAura", "Автоматически бьет врагов", Category.COMBAT, false));
         
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
@@ -139,7 +139,7 @@ public class ClickGuiScreen extends Screen {
         super.init();
         this.openTimeMs = System.currentTimeMillis();
         this.openColorDropdown = -1;
-        this.listeningModule = null; // --- НОВОЕ: сбрасываем бинд при открытии
+        this.listeningModule = null; // Сбрасываем бинд при открытии
 
         if (savedX < 0 || savedY < 0) {
             savedX = (this.width - BASE_WIDTH * scale) / 2f;
@@ -383,7 +383,7 @@ public class ClickGuiScreen extends Screen {
                 int cardX = contentX + 10;
                 int cardW = contentW - 20;
                 
-                // --- НОВОЕ: Обработка кликов ---
+                // --- Обработка кликов ---
                 if (isInside(lx, ly, cardX, modY, cardW, 38)) {
                     // Клик по кнопке бинда [...]
                     if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) {
@@ -406,31 +406,77 @@ public class ClickGuiScreen extends Screen {
                 
                 modY += 44;
 
-                // --- НОВОЕ: Клики по поднастройкам ---
+                // --- Клики по поднастройкам ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("KillAura")) {
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 100, 15)) { 
-                            KillAuraModule.rotationMode = (KillAuraModule.rotationMode + 1) % 2; 
+                        // 1. Range Attack
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15)) { 
+                            KillAuraModule.rangeAttack = (KillAuraModule.rangeAttack % 6) + 1; 
                             playGuiSound(); return true; 
                         }
-                        if (isInside(lx, ly, cardX + 10, subY + 20, 100, 15)) { 
-                            KillAuraModule.onlyCriticals = !KillAuraModule.onlyCriticals; 
+                        // 2. Aim Range
+                        if (isInside(lx, ly, cardX + 10, subY + 20, 200, 15)) { 
+                            KillAuraModule.aimRange = Math.min(6.0f, KillAuraModule.aimRange + 0.5f);
+                            if (KillAuraModule.aimRange > 6.0f) KillAuraModule.aimRange = 3.0f;
                             playGuiSound(); return true; 
                         }
-                        if (isInside(lx, ly, cardX + 10, subY + 35, 100, 15)) { 
+                        // 3. Only Sword
+                        if (isInside(lx, ly, cardX + 10, subY + 35, 200, 15)) { 
                             KillAuraModule.onlySword = !KillAuraModule.onlySword; 
                             playGuiSound(); return true; 
                         }
+                        // 4. Only Criticals
+                        if (isInside(lx, ly, cardX + 10, subY + 50, 200, 15)) { 
+                            KillAuraModule.onlyCriticals = !KillAuraModule.onlyCriticals; 
+                            playGuiSound(); return true; 
+                        }
+                        // 5. No Container
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
+                            KillAuraModule.noContainer = !KillAuraModule.noContainer; 
+                            playGuiSound(); return true; 
+                        }
+                        // 6. No Friend
+                        if (isInside(lx, ly, cardX + 10, subY + 80, 200, 15)) { 
+                            KillAuraModule.noFriend = !KillAuraModule.noFriend; 
+                            playGuiSound(); return true; 
+                        }
+                        // 7. Fall Delay
+                        if (isInside(lx, ly, cardX + 10, subY + 95, 200, 15)) { 
+                            KillAuraModule.fallDelay = Math.min(1.0f, KillAuraModule.fallDelay + 0.1f);
+                            if (KillAuraModule.fallDelay > 1.0f) KillAuraModule.fallDelay = 0.0f;
+                            playGuiSound(); return true; 
+                        }
+                        // 8. Attack Random
+                        if (isInside(lx, ly, cardX + 10, subY + 110, 200, 15)) { 
+                            KillAuraModule.attackRandom = Math.min(5.0f, KillAuraModule.attackRandom + 0.1f);
+                            if (KillAuraModule.attackRandom > 5.0f) KillAuraModule.attackRandom = 0.0f;
+                            playGuiSound(); return true; 
+                        }
+                        // 9. Fall One Hit
+                        if (isInside(lx, ly, cardX + 10, subY + 125, 200, 15)) { 
+                            KillAuraModule.fallOneHit = !KillAuraModule.fallOneHit; 
+                            playGuiSound(); return true; 
+                        }
+                        // 10. Sprint Reset
+                        if (isInside(lx, ly, cardX + 10, subY + 140, 200, 15)) { 
+                            KillAuraModule.sprintReset = !KillAuraModule.sprintReset; 
+                            playGuiSound(); return true; 
+                        }
+                        // 11. Sprint Reset Random
+                        if (isInside(lx, ly, cardX + 10, subY + 155, 200, 15)) { 
+                            KillAuraModule.sprintResetRandom = (KillAuraModule.sprintResetRandom % 15) + 1; 
+                            playGuiSound(); return true; 
+                        }
                     }
-                    modY += 75;
+                    modY += 170; // Увеличиваем высоту для новых настроек
                 }
             }
         } else {
             int cardX = contentX + 10;
             int cardW = contentW - 20;
 
-            // 1. Выбор шрифта (2 ряда по 5 штук = 10 шрифтов с картинки)
+            // 1. Выбор шрифта
             int fontY = 44;
             int fBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < FONT_PRESETS.length; i++) {
@@ -450,7 +496,7 @@ public class ClickGuiScreen extends Screen {
                 }
             }
 
-            // 2. 4 кнопки цветов (Основной фон, Акцент/Текст, Подфон, Обводка)
+            // 2. 4 кнопки цветов
             int themeY = 104;
             int colW = (cardW - 20 - 6) / 2;
             for (int slot = 0; slot < 4; slot++) {
@@ -622,7 +668,7 @@ public class ClickGuiScreen extends Screen {
                     drawFullRoundedOutline(g, cardX, modY, cardW, cardH, 7, outline);
                 }
 
-                // --- НОВОЕ: Квадратик чекбокса и кнопка бинда ---
+                // --- Квадратик чекбокса и кнопка бинда ---
                 drawFastRoundedRect(g, cardX + 10, modY + 13, 12, 12, 3, mod.enabled ? accent : 0xFF333333);
                 if (mod.enabled) g.fill(cardX + 13, modY + 16, cardX + 19, modY + 22, 0xFF000000);
 
@@ -636,25 +682,34 @@ public class ClickGuiScreen extends Screen {
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
                 String bindText = mod.boundKey == -1 ? "..." : String.valueOf(mod.boundKey);
                 drawStyledText(g, bindText, bindBtnX + 4, modY + 15, 0xFFFFFFFF);
-                // ------------------------------------------------
 
                 modY += 44;
 
-                // --- НОВОЕ: Отрисовка поднастроек ---
+                // --- Отрисовка поднастроек ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, 75, 5, subBg);
-                    drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, 75, 5, 0x33FFFFFF);
+                    int subHeight = mod.name.equals("KillAura") ? 170 : 75;
+                    
+                    drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
+                    drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
                     if (mod.name.equals("KillAura")) {
-                        drawStyledText(g, "Rotations: " + (KillAuraModule.rotationMode == 0 ? "Normal" : "Snap"), cardX + 15, subY + 5, 0xFFFFFFFF);
-                        drawStyledText(g, "Only Criticals: " + (KillAuraModule.onlyCriticals ? "ON" : "OFF"), cardX + 15, subY + 20, KillAuraModule.onlyCriticals ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Range Attack: " + KillAuraModule.rangeAttack, cardX + 15, subY + 5, 0xFFFFFFFF);
+                        drawStyledText(g, "Aim Range: " + String.format("%.1f", KillAuraModule.aimRange), cardX + 15, subY + 20, 0xFFFFFFFF);
                         drawStyledText(g, "Only Sword: " + (KillAuraModule.onlySword ? "ON" : "OFF"), cardX + 15, subY + 35, KillAuraModule.onlySword ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Only Criticals: " + (KillAuraModule.onlyCriticals ? "ON" : "OFF"), cardX + 15, subY + 50, KillAuraModule.onlyCriticals ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "No Container: " + (KillAuraModule.noContainer ? "ON" : "OFF"), cardX + 15, subY + 65, KillAuraModule.noContainer ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "No Friend: " + (KillAuraModule.noFriend ? "ON" : "OFF"), cardX + 15, subY + 80, KillAuraModule.noFriend ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Fall Delay: " + String.format("%.1f", KillAuraModule.fallDelay), cardX + 15, subY + 95, 0xFFFFFFFF);
+                        drawStyledText(g, "Attack Random: " + String.format("%.1f", KillAuraModule.attackRandom), cardX + 15, subY + 110, 0xFFFFFFFF);
+                        drawStyledText(g, "Fall One Hit: " + (KillAuraModule.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 125, KillAuraModule.fallOneHit ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Sprint Reset: " + (KillAuraModule.sprintReset ? "ON" : "OFF"), cardX + 15, subY + 140, KillAuraModule.sprintReset ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Sprint Random: " + KillAuraModule.sprintResetRandom + "ms", cardX + 15, subY + 155, 0xFFFFFFFF);
                     } else {
                         drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
                     }
-                    modY += 75;
+                    modY += subHeight;
                 }
             }
         } else {
@@ -783,7 +838,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        // --- НОВОЕ: Обработка нажатия клавиши для бинда ---
+        // --- Обработка нажатия клавиши для бинда ---
         if (listeningModule != null) {
             if (event.key() == InputConstants.KEY_ESCAPE) {
                 listeningModule.boundKey = -1;
@@ -907,7 +962,7 @@ public class ClickGuiScreen extends Screen {
         public final Category category;
         public boolean enabled;
         
-        // --- НОВОЕ: Поля для биндов и поднастроек ---
+        // --- Поля для биндов и поднастроек ---
         public int boundKey = -1;
         public boolean expanded = false;
 
@@ -923,7 +978,7 @@ public class ClickGuiScreen extends Screen {
     private record FontPreset(String name, float scale, boolean bold, boolean shadow) {}
     private record SoundPreset(String name, String soundId, float pitch) {}
 
-    // --- НОВОЕ: Возвращаем методы, которые нужны для HudRenderer и HudEditScreen ---
+    // --- Возвращаем методы, которые нужны для HudRenderer и HudEditScreen ---
     public static boolean isModuleEnabled(String name) {
         for (VisualModule mod : MODULES) {
             if (mod.name.equals(name)) return mod.enabled;
