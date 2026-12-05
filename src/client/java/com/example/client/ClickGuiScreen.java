@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -274,7 +275,7 @@ public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 
 @Override
 public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-    if (this.dragging && event.button() == 0) {
+    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
         savedX = (float) (event.x() - dragOffsetX);
         savedY = (float) (event.y() - dragOffsetY);
         clampPosition();
@@ -287,7 +288,7 @@ public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) 
 
 @Override
 public boolean mouseReleased(MouseButtonEvent event) {
-    if (event.button() == 0) {
+    if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
         this.dragging = false;
     }
     return super.mouseReleased(event);
