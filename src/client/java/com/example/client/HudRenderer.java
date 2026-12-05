@@ -26,7 +26,7 @@ public class HudRenderer {
     private static void render(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
-        if (client.gui.screen instanceof HudEditScreen) return;
+        if (client.gui.getScreen() instanceof HudEditScreen) return;
 
         if (ClickGuiScreen.isModuleEnabled("Watermark")) {
             renderWatermark(g, client.font, FriendSyncManager.HUD_ELEMENTS.get("Watermark"), client.getFps());
