@@ -28,7 +28,7 @@ public class TemplateModClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             // В 26.3 проверяем открытый экран через client.screen
-            if (client.player == null || client.screen != null) return;
+            if (client.player == null || client.gui.screen() != null) return;
 
             // SDL: isKeyDown принимает только код кнопки
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
@@ -38,10 +38,10 @@ public class TemplateModClient implements ClientModInitializer {
                     String name = target.getName().getString();
                     if (FriendSyncManager.isFriend(name)) {
                         FriendSyncManager.removeFriend(name);
-                        client.player.displayClientMessage(Component.literal("§cУдален из друзей: " + name), true);
+                        client.player.sendSystemMessage(Component.literal("§cУдален из друзей: " + name));
                     } else {
                         FriendSyncManager.addFriend(name);
-                        client.player.displayClientMessage(Component.literal("§aДобавлен в друзья: " + name), true);
+                        client.player.sendSystemMessage(Component.literal("§aДобавлен в друзья: " + name));
                     }
                 }
             }
