@@ -1,7 +1,7 @@
 package com.example.client.mixin;
 
 import com.example.client.KillAuraModule;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer; // <--- Исправлено здесь
 import net.minecraft.world.entity.Entity;
 import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,16 +14,15 @@ public class EntityMixin {
 
     @Inject(method = "changeLookDirection", at = @At("HEAD"), cancellable = true)
     public void onLookDirection(double cursorDeltaX, double cursorDeltaY, CallbackInfo ci) {
-        if ((Object) this instanceof ClientPlayerEntity) {
+        // Проверяем, что это именно наш игрок (LocalPlayer)
+        if ((Object) this instanceof LocalPlayer) { 
             if (KillAuraModule.freeLookEnabled) {
                 float f = (float) cursorDeltaX * 0.15F;
                 float g = (float) cursorDeltaY * 0.15F;
                 
-                // Меняем только углы свободной камеры
                 KillAuraModule.freeLookYaw += f;
                 KillAuraModule.freeLookPitch = Mth.clamp(KillAuraModule.freeLookPitch + g, -90.0F, 90.0F);
                 
-                // Отменяем поворот тела (и отправку пакетов), чтобы сервер видел старое положение тела
                 ci.cancel();
             }
         }
