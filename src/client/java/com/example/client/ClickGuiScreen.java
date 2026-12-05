@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -72,7 +73,6 @@ private float guiY;
 private boolean dragging = false;
 private double dragOffsetX;
 private double dragOffsetY;
-private boolean wasMouseDown = false;
 
 private String searchQuery = "";
 private boolean searchFocused = false;
@@ -86,7 +86,6 @@ public ClickGuiScreen() {
 protected void init() {
     super.init();
     this.openTimeMs = System.currentTimeMillis();
-    this.wasMouseDown = isLeftMouseDown();
 
     if (savedX < 0 || savedY < 0) {
         savedX = (this.width - BASE_WIDTH * scale) / 2f;
@@ -95,10 +94,6 @@ protected void init() {
     clampPosition();
     this.guiX = savedX;
     this.guiY = savedY;
-}
-
-private boolean isLeftMouseDown() {
-    return Minecraft.getInstance().mouseHandler.isLeftPressed();
 }
 
 private void playGuiSound() {
@@ -130,6 +125,7 @@ private float getAnimatedY() {
     float startY = this.height + 20f;
     return startY + (guiY - startY) * progress;
 }
+
 private void drawStyledText(GuiGraphicsExtractor g, String text, float x, float y, int color) {
     FontPreset fp = FONT_PRESETS[fontStyleIndex];
     Component comp = Component.literal(text).withStyle(Style.EMPTY.withBold(fp.bold));
@@ -140,33 +136,19 @@ private void drawStyledText(GuiGraphicsExtractor g, String text, float x, float 
     g.text(this.font, comp, 0, 0, color, fp.shadow);
     g.pose().popMatrix();
 }
+@Override
+public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    if (event.button() != 0) return super.mouseClicked(event, doubleClick);
 
-private void handleMouseInput(int mouseX, int mouseY) {
-    boolean mouseDown = isLeftMouseDown();
-
-    if (mouseDown && !wasMouseDown) {
-        onLeftClick(mouseX, mouseY);
-    } else if (mouseDown && dragging) {
-        savedX = (float) (mouseX - dragOffsetX);
-        savedY = (float) (mouseY - dragOffsetY);
-        clampPosition();
-        this.guiX = savedX;
-        this.guiY = savedY;
-    } else if (!mouseDown) {
-        dragging = false;
-    }
-
-    wasMouseDown = mouseDown;
-}
-
-private void onLeftClick(double mouseX, double mouseY) {
+    double mouseX = event.x();
+    double mouseY = event.y();
     float animY = getAnimatedY();
     double lx = (mouseX - guiX) / scale;
     double ly = (mouseY - animY) / scale;
 
     if (!isInside(lx, ly, 0, 0, BASE_WIDTH, BASE_HEIGHT)) {
         searchFocused = false;
-        return;
+        return super.mouseClicked(event, doubleClick);
     }
 
     boolean mirrored = isMirrored();
@@ -184,7 +166,7 @@ private void onLeftClick(double mouseX, double mouseY) {
                 searchFocused = false;
                 playGuiSound();
             }
-            return;
+            return true;
         }
         if (cat != Category.SETTINGS) {
             catY += 28;
@@ -199,7 +181,7 @@ private void onLeftClick(double mouseX, double mouseY) {
         if (isInside(lx, ly, searchX, topY, searchW, 20)) {
             searchFocused = true;
             playGuiSound();
-            return;
+            return true;
         } else {
             searchFocused = false;
         }
@@ -215,7 +197,7 @@ private void onLeftClick(double mouseX, double mouseY) {
             if (isInside(lx, ly, cardX, modY, cardW, 38)) {
                 mod.enabled = !mod.enabled;
                 playGuiSound();
-                return;
+                return true;
             }
             modY += 44;
         }
@@ -223,7 +205,6 @@ private void onLeftClick(double mouseX, double mouseY) {
         int cardX = contentX + 10;
         int cardW = contentW - 20;
 
-        // 1. Font Style selector
         int fontY = 48;
         int btnW = (cardW - 20 - 12) / 4;
         for (int i = 0; i < FONT_PRESETS.length; i++) {
@@ -231,11 +212,10 @@ private void onLeftClick(double mouseX, double mouseY) {
             if (isInside(lx, ly, bx, fontY + 20, btnW, 18)) {
                 fontStyleIndex = i;
                 playGuiSound();
-                return;
+                return true;
             }
         }
 
-        // 2. Theme selector (2 rows x 5 cols)
         int themeY = 98;
         int swatchW = (cardW - 20 - 16) / 5;
         for (int i = 0; i < THEMES.length; i++) {
@@ -246,11 +226,10 @@ private void onLeftClick(double mouseX, double mouseY) {
             if (isInside(lx, ly, sx, sy, swatchW, 18)) {
                 themeIndex = i;
                 playGuiSound();
-                return;
+                return true;
             }
         }
 
-        // 3. Scale controls
         int scaleY = 172;
         if (isInside(lx, ly, cardX + cardW - 76, scaleY + 7, 20, 18)) {
             scale = Math.max(0.7f, Math.round((scale - 0.1f) * 10f) / 10f);
@@ -258,7 +237,7 @@ private void onLeftClick(double mouseX, double mouseY) {
             guiX = savedX;
             guiY = savedY;
             playGuiSound();
-            return;
+            return true;
         }
         if (isInside(lx, ly, cardX + cardW - 30, scaleY + 7, 20, 18)) {
             scale = Math.min(1.5f, Math.round((scale + 0.1f) * 10f) / 10f);
@@ -266,15 +245,14 @@ private void onLeftClick(double mouseX, double mouseY) {
             guiX = savedX;
             guiY = savedY;
             playGuiSound();
-            return;
+            return true;
         }
 
-        // 4. GUI Sound toggle & sound selector
         int soundY = 212;
         if (isInside(lx, ly, cardX + cardW - 46, soundY + 6, 36, 16)) {
             guiSoundEnabled = !guiSoundEnabled;
             playGuiSound();
-            return;
+            return true;
         }
         int sBtnW = (cardW - 20 - 16) / 5;
         for (int i = 0; i < SOUND_PRESETS.length; i++) {
@@ -283,7 +261,7 @@ private void onLeftClick(double mouseX, double mouseY) {
                 guiSoundIndex = i;
                 guiSoundEnabled = true;
                 playGuiSound();
-                return;
+                return true;
             }
         }
     }
@@ -291,6 +269,28 @@ private void onLeftClick(double mouseX, double mouseY) {
     this.dragging = true;
     this.dragOffsetX = mouseX - guiX;
     this.dragOffsetY = mouseY - guiY;
+    return true;
+}
+
+@Override
+public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+    if (this.dragging && event.button() == 0) {
+        savedX = (float) (event.x() - dragOffsetX);
+        savedY = (float) (event.y() - dragOffsetY);
+        clampPosition();
+        this.guiX = savedX;
+        this.guiY = savedY;
+        return true;
+    }
+    return super.mouseDragged(event, dragX, dragY);
+}
+
+@Override
+public boolean mouseReleased(MouseButtonEvent event) {
+    if (event.button() == 0) {
+        this.dragging = false;
+    }
+    return super.mouseReleased(event);
 }
 @Override
 public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
