@@ -95,18 +95,12 @@ public class ClickGuiScreen extends Screen {
         new ColorOption("Розовый",    0xCCEC4899)
     };
 
-        private static final FontPreset[] FONT_PRESETS = {
-        new FontPreset("Default",        null,             0.92f),
-        new FontPreset("Soyuz Grotesk",  "soyuz_grotesk",  0.43f),
-        new FontPreset("Unbounded",      "unbounded",      0.50f),
-        new FontPreset("Buyan",          "buyan",          0.54f),
-        new FontPreset("Morfin Sans",    "morfin_sans",    0.54f),
-        new FontPreset("Mak",            "mak",            0.54f),
-        new FontPreset("Days One",       "days_one",       0.52f),
-        new FontPreset("Prosto One",     "prosto_one",     0.52f),
-        new FontPreset("Novoposelensky", "novoposelensky", 0.50f),
-        new FontPreset("Bebas Neue",     "bebas_neue",     0.58f)
-    };
+         private static final FontPreset[] FONT_PRESETS = {
+     new FontPreset("Smooth",  0.92f, false, false),
+     new FontPreset("Bold",    0.95f, true,  false),
+     new FontPreset("Compact", 0.82f, false, false),
+     new FontPreset("Classic", 1.00f, false, true)
+ };
 
     private static final SoundPreset[] SOUND_PRESETS = {
         new SoundPreset("Soft Click", "gui_soft_click", 1.0f),
@@ -223,29 +217,15 @@ public class ClickGuiScreen extends Screen {
         return 1f - (float) Math.pow(1f - t, 3);
     }
 
-        private void drawTextWithPreset(GuiGraphicsExtractor g, String text, float x, float y, int color, FontPreset fp) {
-        Style style = Style.EMPTY;
-        float finalScale = fp.scale;
+         private void drawTextWithPreset(GuiGraphicsExtractor g, String text, float x, float y, int color, FontPreset fp) {
+     Component comp = Component.literal(text).withStyle(Style.EMPTY.withBold(fp.bold));
 
-        if (fp.fontId != null) {
-            Identifier jsonId = Identifier.fromNamespaceAndPath("nosuf", "font/" + fp.fontId + ".json");
-            boolean exists = Minecraft.getInstance().getResourceManager().getResource(jsonId).isPresent();
-            if (exists) {
-                Identifier fontId = Identifier.fromNamespaceAndPath("nosuf", fp.fontId);
-                style = style.withFont(new FontDescription.Resource(fontId));
-            } else {
-                finalScale = 0.92f;
-            }
-        }
-
-        Component comp = Component.literal(text).withStyle(style);
-
-        g.pose().pushMatrix();
-        g.pose().translate(x, y);
-        g.pose().scale(finalScale, finalScale);
-        g.text(this.font, comp, 0, 0, color, false);
-        g.pose().popMatrix();
-    }
+     g.pose().pushMatrix();
+     g.pose().translate(x, y);
+     g.pose().scale(fp.scale, fp.scale);
+     g.text(this.font, comp, 0, 0, color, fp.shadow);
+     g.pose().popMatrix();
+ }
 
     private void drawStyledText(GuiGraphicsExtractor g, String text, float x, float y, int color) {
         float prog = getFontSwitchProgress();
@@ -853,6 +833,6 @@ drawStyledText(g, sLabel, sbx + 5, soundY + 29, sel ? accent : 0xFFA1A1AA);
     }
 
     private record ColorOption(String name, int color) {}
-    private record FontPreset(String name, String fontId, float scale) {}
+    private record FontPreset(String name, float scale, boolean bold, boolean shadow) {}
     private record SoundPreset(String name, String soundId, float pitch) {}
 }
