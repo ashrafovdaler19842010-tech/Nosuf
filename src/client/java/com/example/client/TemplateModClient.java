@@ -27,12 +27,13 @@ public class TemplateModClient implements ClientModInitializer {
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            // В 26.3 проверяем открытый экран через client.screen
-            if (client.player == null || client.gui.screen() != null) return;
+            if (client.player == null || client.screen != null) return;
 
-            // SDL: isKeyDown принимает только код кнопки
+            // --- ЛОГИКА KILLAURA ---
+            KillAuraModule.tick();
+
+            // --- ЛОГИКА ДРУЗЕЙ ---
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
-
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.crosshairPickEntity instanceof LivingEntity target && target != client.player) {
                     String name = target.getName().getString();
@@ -52,6 +53,11 @@ public class TemplateModClient implements ClientModInitializer {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new ClickGuiScreen()));
+                return false;
+            }
+            // Временная команда для включения килки
+            if (message.trim().equalsIgnoreCase("(aura)")) {
+                KillAuraModule.toggle();
                 return false;
             }
             return true;
