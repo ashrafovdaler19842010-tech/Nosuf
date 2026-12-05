@@ -1,12 +1,12 @@
 package com.example.client;
 
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -96,7 +96,7 @@ private float getAnimatedY() {
     return startY + (guiY - startY) * progress;
 }
 @Override
-public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
     Theme theme = THEMES[themeIndex];
     float animY = getAnimatedY();
     boolean mirrored = isMirrored();
@@ -120,8 +120,8 @@ public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
     int dividerX = mirrored ? contentW : SIDEBAR_WIDTH;
     g.fill(dividerX, 0, dividerX + 1, BASE_HEIGHT, 0x1FFFFFFF);
 
-    g.drawString(this.font, "✦", sidebarX + 14, 16, theme.accent, false);
-    g.drawString(this.font, "Nosuf", sidebarX + 26, 16, 0xFFFFFFFF, false);
+    g.text(this.font, "✦", sidebarX + 14, 16, theme.accent, false);
+    g.text(this.font, "Nosuf", sidebarX + 26, 16, 0xFFFFFFFF, false);
 
     int catY = 48;
     for (Category cat : Category.values()) {
@@ -137,7 +137,7 @@ public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         }
 
         int textColor = active ? theme.accent : (hovered ? 0xFFE4E4E7 : 0xFF9CA3AF);
-        g.drawString(this.font, cat.title, sidebarX + 18, catY + 3, textColor, false);
+        g.text(this.font, cat.title, sidebarX + 18, catY + 3, textColor, false);
         catY += 28;
     }
 
@@ -155,18 +155,18 @@ public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
     }
     String displaySearch = searchQuery.isEmpty() && !searchFocused ? "Search..." : searchQuery + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
     int searchTextColor = searchQuery.isEmpty() && !searchFocused ? 0xFF71717A : 0xFFFFFFFF;
-    g.drawString(this.font, displaySearch, searchX + 8, topY + 6, searchTextColor, false);
+    g.text(this.font, displaySearch, searchX + 8, topY + 6, searchTextColor, false);
 
     boolean themeHovered = isInside(localMouseX, localMouseY, themeX, topY, themeBoxW, 20);
     drawRoundedRect(g, themeX, topY, themeBoxW, 20, 5, themeHovered ? 0xFF27272D : 0xFF1A1A1E);
     drawRoundedRect(g, themeX + 6, topY + 6, 8, 8, 3, theme.accent);
-    g.drawString(this.font, theme.name, themeX + 18, topY + 6, 0xFFE4E4E7, false);
+    g.text(this.font, theme.name, themeX + 18, topY + 6, 0xFFE4E4E7, false);
 
     drawRoundedRect(g, scaleX, topY, scaleBoxW, 20, 5, 0xFF1A1A1E);
-    g.drawString(this.font, "-", scaleX + 6, topY + 6, 0xFFA1A1AA, false);
+    g.text(this.font, "-", scaleX + 6, topY + 6, 0xFFA1A1AA, false);
     String scaleText = String.format("%.1fx", scale);
-    g.drawString(this.font, scaleText, scaleX + 19, topY + 6, 0xFFFFFFFF, false);
-    g.drawString(this.font, "+", scaleX + scaleBoxW - 11, topY + 6, 0xFFA1A1AA, false);
+    g.text(this.font, scaleText, scaleX + 19, topY + 6, 0xFFFFFFFF, false);
+    g.text(this.font, "+", scaleX + scaleBoxW - 11, topY + 6, 0xFFA1A1AA, false);
 
     g.fill(contentX, 38, contentX + contentW, 39, 0x1FFFFFFF);
 
@@ -189,8 +189,8 @@ public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 
         String diamond = mod.enabled ? "✦ " : "✧ ";
         int titleColor = mod.enabled ? theme.accent : 0xFFA1A1AA;
-        g.drawString(this.font, diamond + mod.name, cardX + 10, modY + 8, titleColor, false);
-        g.drawString(this.font, mod.description, cardX + 10, modY + 21, 0xFF9CA3AF, false);
+        g.text(this.font, diamond + mod.name, cardX + 10, modY + 8, titleColor, false);
+        g.text(this.font, mod.description, cardX + 10, modY + 21, 0xFF9CA3AF, false);
 
         modY += 44;
     }
@@ -315,11 +315,11 @@ public boolean charTyped(CharacterEvent event) {
 @Override
 public boolean keyPressed(KeyEvent event) {
     if (searchFocused) {
-        if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !searchQuery.isEmpty()) {
+        if (event.key() == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
             searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
             return true;
         }
-        if (event.key() == GLFW.GLFW_KEY_ESCAPE || event.key() == GLFW.GLFW_KEY_ENTER) {
+        if (event.key() == InputConstants.KEY_ESCAPE || event.key() == InputConstants.KEY_RETURN) {
             searchFocused = false;
             return true;
         }
@@ -336,7 +336,7 @@ private boolean isInside(double mx, double my, int x, int y, int w, int h) {
     return mx >= x && mx <= x + w && my >= y && my <= y + h;
 }
 
-private void drawRoundedRect(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+private void drawRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
     r = Math.min(r, Math.min(w / 2, h / 2));
     g.fill(x + r, y, x + w - r, y + h, color);
     g.fill(x, y + r, x + r, y + h - r, color);
@@ -351,7 +351,7 @@ private void drawRoundedRect(GuiGraphics g, int x, int y, int w, int h, int r, i
     }
 }
 
-private void drawSidebarBackground(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean roundRight) {
+private void drawSidebarBackground(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color, boolean roundRight) {
     if (!roundRight) {
         g.fill(x + r, y, x + w, y + h, color);
         g.fill(x, y + r, x + r, y + h - r, color);
@@ -371,7 +371,7 @@ private void drawSidebarBackground(GuiGraphics g, int x, int y, int w, int h, in
     }
 }
 
-private void drawRoundedOutline(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+private void drawRoundedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
     g.fill(x + r, y, x + w - r, y + 1, color);
     g.fill(x + r, y + h - 1, x + w - r, y + h, color);
     g.fill(x, y + r, x + 1, y + h - r, color);
