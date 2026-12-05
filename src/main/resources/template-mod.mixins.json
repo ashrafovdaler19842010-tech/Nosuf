@@ -3,9 +3,7 @@
 	"package": "com.example.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [],
-	"client": [
-		"LivingEntityRendererMixin"
-	],
+	"client": [],
 	"injectors": {
 		"defaultRequire": 1
 	}
