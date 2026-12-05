@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public class TemplateModClient implements ClientModInitializer {
     
@@ -24,18 +24,16 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
-        // Твой HUD
         HudRenderer.register();
 
-        // ЛОВИМ СРЕДНЮЮ КНОПКУ МЫШИ (Добавление в друзья)
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.screen != null) return;
+            if (client.player == null || client.gui.getScreen() != null) return;
 
             long window = client.getWindow().getWindow();
-            boolean isMiddleDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_MIDDLE) == GLFW.GLFW_PRESS;
+            // Используем InputConstants вместо GLFW
+            boolean isMiddleDown = InputConstants.isKeyDown(window, InputConstants.MOUSE_BUTTON_MIDDLE);
 
             if (isMiddleDown && !wasMiddleDown) {
-                // Если смотрим на игрока/моба
                 if (client.crosshairPickEntity instanceof LivingEntity target && target != client.player) {
                     String name = target.getName().getString();
                     if (FriendSyncManager.isFriend(name)) {
@@ -50,7 +48,6 @@ public class TemplateModClient implements ClientModInitializer {
             wasMiddleDown = isMiddleDown;
         });
 
-        // Твоя команда (nosuf)
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
