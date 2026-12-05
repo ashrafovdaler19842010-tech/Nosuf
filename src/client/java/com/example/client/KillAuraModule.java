@@ -66,8 +66,6 @@ public class KillAuraModule {
         if (client.player.getAttackStrengthScale(0.5f) >= 1.0f) {
             if (client.gameMode != null) {
                 client.gameMode.attack(client.player, target);
-                // В 26.3 swing требует 3 аргумента
-                client.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.entity.player.Player.SwingAnimation.WHACK, true);
             }
         }
     }
