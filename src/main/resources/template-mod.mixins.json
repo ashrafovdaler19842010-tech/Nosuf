@@ -5,6 +5,9 @@
 	"mixins": [
 		"ExampleMixin"
 	],
+	"client": [
+		"PlayerRendererMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
