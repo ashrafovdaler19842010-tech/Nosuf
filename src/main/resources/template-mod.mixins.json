@@ -1,14 +1,12 @@
 {
 	"required": true,
-	"package": "com.example.mixin",
+	"package": "com.example.client.mixin",
 	"compatibilityLevel": "JAVA_25",
-	"mixins": [
-		"ExampleMixin"
+	"mixins": [],
+	"client": [
+		"LivingEntityRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
-	},
-	"overwrites": {
-		"requireAnnotations": true
 	}
 }
