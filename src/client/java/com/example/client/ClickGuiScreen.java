@@ -97,7 +97,7 @@ public class ClickGuiScreen extends Screen {
 
         private static final FontPreset[] FONT_PRESETS = {
         new FontPreset("Default",        null,             0.92f),
-        new FontPreset("Soyuz Grotesk",  "soyuz_grotesk",  0.54f),
+        new FontPreset("Soyuz Grotesk",  "soyuz_grotesk",  0.43f),
         new FontPreset("Unbounded",      "unbounded",      0.50f),
         new FontPreset("Buyan",          "buyan",          0.54f),
         new FontPreset("Morfin Sans",    "morfin_sans",    0.54f),
