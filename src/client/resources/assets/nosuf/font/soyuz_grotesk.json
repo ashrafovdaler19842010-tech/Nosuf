@@ -3,8 +3,8 @@
     {
       "type": "ttf",
       "file": "nosuf:soyuz_grotesk.ttf",
-      "shift": [0.0, 1.0],
-      "size": 18.0,
+      "shift": [0.0, 1.5],
+      "size": 22.0,
       "oversample": 8.0
     }
   ]
