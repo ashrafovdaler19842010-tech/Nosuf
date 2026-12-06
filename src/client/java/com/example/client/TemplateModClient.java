@@ -18,8 +18,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
 
 public class TemplateModClient implements ClientModInitializer {
-    
-    // 1. В 26.3 категория — это зарегистрированный объект KeyMapping.Category.
+
+    // В 26.3 категория — зарегистрированный объект KeyMapping.Category, а не строка.
     private static final KeyMapping.Category NOSUF_CATEGORY = KeyMapping.Category.register(
         Identifier.fromNamespaceAndPath("nosuf", "main")
     );
@@ -35,10 +35,11 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
-        // 2. Передаём объект NOSUF_CATEGORY вместо строки.
+        // Передаём объект NOSUF_CATEGORY вместо строки.
+        // InputConstants.Type.KEYSYM переименован в KEYBOARD.
         TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.nosuf.triggerbot",
-            InputConstants.Type.KEYBOARD, // KEYSYM переименован в KEYBOARD
+            InputConstants.Type.KEYBOARD,
             InputConstants.UNKNOWN.getValue(),
             NOSUF_CATEGORY
         ));
@@ -60,9 +61,10 @@ public class TemplateModClient implements ClientModInitializer {
             TriggerBot.update();
 
             if (client.gui.screen() != null) return;
-            
-            // 3. isKeyDown принимает Window, а не long handle. getWindow() уже возвращает нужный объект.
-            boolean isMiddleDown = InputConstants.isKeyDown(client.getWindow(), InputConstants.MOUSE_BUTTON_MIDDLE);
+
+            // ✅ В 26.3 isKeyDown принимает только int (без Window).
+            // MOUSE_BUTTON_MIDDLE — отрицательный int-код, который отлично работает.
+            boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
                     Entity target = entityHit.getEntity();
