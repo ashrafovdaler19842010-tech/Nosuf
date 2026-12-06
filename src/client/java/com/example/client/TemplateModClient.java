@@ -8,7 +8,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Registry;
@@ -40,7 +39,6 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
-        // --- РЕГИСТРАЦИЯ БИНДОВ ---
         TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.nosuf.triggerbot", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), NOSUF_CATEGORY
         ));
@@ -49,19 +47,13 @@ public class TemplateModClient implements ClientModInitializer {
         ));
 
         HudRenderer.register();
-        
-        // Рендер HP над головой
-        WorldRenderEvents.AFTER_ENTITIES.register(HealthRenderer::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            // Обновляем анимацию HUD Аимбота каждый тик
             HudRenderer.tickAnimations();
-
             AimBot.onTick();
 
-            // Вкл/выкл Триггербота
             while (TRIGGER_BOT_KEY.consumeClick()) {
                 ConditionChecker.enabled = !ConditionChecker.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
@@ -70,7 +62,6 @@ public class TemplateModClient implements ClientModInitializer {
                 ConfigManager.save();
             }
 
-            // Вкл/выкл Аимбота
             while (AIM_BOT_KEY.consumeClick()) {
                 AimBot.enabled = !AimBot.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
