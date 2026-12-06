@@ -30,10 +30,11 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
-        // Регистрируем KeyMapping для бинда (позволяет корректно ловить клавиши в 26.3)
+        // Регистрируем KeyMapping для бинда.
+        // В 26.3 InputConstants.Type.KEYSYM переименован в KEYBOARD.
         TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.nosuf.triggerbot",
-            InputConstants.Type.KEYSYM,
+            InputConstants.Type.KEYBOARD,
             InputConstants.UNKNOWN.getValue(),
             "category.nosuf"
         ));
@@ -57,8 +58,9 @@ public class TemplateModClient implements ClientModInitializer {
 
             if (client.gui.screen() != null) return;
             
-            // Друзья
-            boolean isMiddleDown = InputConstants.isKeyDown(client.getWindow().getWindow(), InputConstants.MOUSE_BUTTON_MIDDLE);
+            // Друзья (средняя кнопка мыши).
+            // В 26.3 у Window метод getWindow() убран, используем getHandle().
+            boolean isMiddleDown = InputConstants.isKeyDown(client.getWindow().getHandle(), InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
                     Entity target = entityHit.getEntity();
