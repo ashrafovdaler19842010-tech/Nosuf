@@ -2,19 +2,21 @@ package com.example.client.mixin;
 
 import com.example.client.ClickGuiScreen;
 import net.minecraft.client.renderer.Lightmap;
+import net.minecraft.client.renderer.state.LightmapRenderState; // Новый обязательный класс
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Lightmap.class)
-public class LightmapMixin {
+public abstract class LightmapMixin {
 
-    @Inject(method = "updateLightTexture", at = @At("HEAD"), cancellable = true)
-    private void removeDarkness(float partialTicks, CallbackInfo ci) {
+    // В 26.3 метод updateLightTexture заменён на render(LightmapRenderState)
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void removeDarkness(LightmapRenderState renderState, CallbackInfo ci) {
         if (ClickGuiScreen.isModuleEnabled("NoRender")) {
-            // Отменяем обновление текстуры света, убирая эффекты темноты
-            ci.cancel();
+            // Полностью отменяем рендер текстуры света, убирая темноту
+            ci.cancel(); 
         }
     }
 }
