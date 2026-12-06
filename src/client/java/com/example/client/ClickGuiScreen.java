@@ -43,7 +43,7 @@ public class ClickGuiScreen extends Screen {
     private static VisualModule listeningModule = null;
 
     static {
-        MODULES.add(new VisualModule("TriggerBot", "Автоматически бьет при наведении", Category.COMBAT, false));
+        MODULES.add(new VisualModule("TriggerBot", "Автоудар по цели под прицелом", Category.COMBAT, false));
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
@@ -361,16 +361,17 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
+                        // Обновленные настройки из 1.21.4
                         if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { TriggerBot.onlyCrits = !TriggerBot.onlyCrits; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { TriggerBot.fallOneHit = !TriggerBot.fallOneHit; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { TriggerBot.onlySword = !TriggerBot.onlySword; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { TriggerBot.attackWhileEating = !TriggerBot.attackWhileEating; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { TriggerBot.throughShield = !TriggerBot.throughShield; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { TriggerBot.ignoreFriends = !TriggerBot.ignoreFriends; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { TriggerBot.minDelay -= 50; if (TriggerBot.minDelay < 0) TriggerBot.minDelay = 0; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { TriggerBot.minDelay += 50; if (TriggerBot.minDelay > TriggerBot.maxDelay) TriggerBot.minDelay = TriggerBot.maxDelay; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { TriggerBot.maxDelay -= 50; if (TriggerBot.maxDelay < TriggerBot.minDelay) TriggerBot.maxDelay = TriggerBot.minDelay; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { TriggerBot.maxDelay += 50; if (TriggerBot.maxDelay > 5000) TriggerBot.maxDelay = 5000; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { TriggerBot.targetPlayers = !TriggerBot.targetPlayers; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 200, 15)) { TriggerBot.targetMobs = !TriggerBot.targetMobs; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 125, 200, 15)) { TriggerBot.targetMonsters = !TriggerBot.targetMonsters; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 145, 200, 15)) { TriggerBot.targetVillagers = !TriggerBot.targetVillagers; playGuiSound(); return true; }
                     }
-                    modY += 140; 
+                    modY += 160; 
                 }
             }
         } else {
@@ -556,7 +557,9 @@ public class ClickGuiScreen extends Screen {
 
                 int bindBtnX = cardX + cardW - 25;
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
-                String bindText = mod.boundKey == -1 ? "..." : String.valueOf(mod.boundKey);
+                
+                // ✅ ИСПРАВЛЕНО: Показываем реальное имя клавиши (X, R, SPACE и т.д.), а не код
+                String bindText = mod.boundKey == -1 ? "..." : InputConstants.getKey(mod.boundKey, -1).getDisplayName().getString();
                 drawStyledText(g, bindText, bindBtnX + 4, modY + 15, 0xFFFFFFFF);
 
                 modY += 44;
@@ -564,17 +567,21 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = mod.name.equals("TriggerBot") ? 140 : 75;
+                    // ✅ Увеличили высоту для новых настроек
+                    int subHeight = mod.name.equals("TriggerBot") ? 160 : 75;
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
                     if (mod.name.equals("TriggerBot")) {
+                        // ✅ Обновленный рендер настроек под новую логику
                         drawStyledText(g, "Only Crits: " + (TriggerBot.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 5, TriggerBot.onlyCrits ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Fall One Hit: " + (TriggerBot.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBot.fallOneHit ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Only Sword: " + (TriggerBot.onlySword ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBot.onlySword ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Attack Eating: " + (TriggerBot.attackWhileEating ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBot.attackWhileEating ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Through Shield: " + (TriggerBot.throughShield ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBot.throughShield ? accent : 0xFFA1A1AA);
                         drawStyledText(g, "Ignore Friends: " + (TriggerBot.ignoreFriends ? "ON" : "OFF"), cardX + 15, subY + 65, TriggerBot.ignoreFriends ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Min Delay: " + TriggerBot.minDelay + "ms", cardX + 15, subY + 85, 0xFFFFFFFF);
-                        drawStyledText(g, "Max Delay: " + TriggerBot.maxDelay + "ms", cardX + 15, subY + 105, 0xFFFFFFFF);
+                        drawStyledText(g, "Target Players: " + (TriggerBot.targetPlayers ? "ON" : "OFF"), cardX + 15, subY + 85, TriggerBot.targetPlayers ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Target Mobs: " + (TriggerBot.targetMobs ? "ON" : "OFF"), cardX + 15, subY + 105, TriggerBot.targetMobs ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Target Monsters: " + (TriggerBot.targetMonsters ? "ON" : "OFF"), cardX + 15, subY + 125, TriggerBot.targetMonsters ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Target Villagers: " + (TriggerBot.targetVillagers ? "ON" : "OFF"), cardX + 15, subY + 145, TriggerBot.targetVillagers ? accent : 0xFFA1A1AA);
                     } else {
                         drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
                     }
@@ -699,12 +706,9 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (listeningModule != null) {
-            // В 26.3 event.scancode() убран, пользуемся event.key().
-            // InputConstants.KEY_ESCAPE = 256 (совместимо и с SDL-бэкендом через MC-обёртку).
             if (event.key() == InputConstants.KEY_ESCAPE) {
                 listeningModule.boundKey = -1;
             } else {
-                // InputConstants.Type.KEYSYM переименован в KEYBOARD.
                 InputConstants.Key newKey = InputConstants.Type.KEYBOARD.getOrCreate(event.key());
                 if (listeningModule.name.equals("TriggerBot")) {
                     TemplateModClient.TRIGGER_BOT_KEY.setKey(newKey);
