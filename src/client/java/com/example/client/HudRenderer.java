@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.example.client.modules.AimBot;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.DeltaTracker;
@@ -10,11 +11,16 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 public class HudRenderer {
+
+    // Координаты для Аимбот HUD (можно будет менять)
+    public static float aimBotHudX = 10;
+    public static float aimBotHudY = 10;
+    private static float aimBotHudAlpha = 0f; // 0 - скрыт, 1 - показан
+
     public static void register() {
         HudElementRegistry.attachElementBefore(
             VanillaHudElements.CHAT,
@@ -23,20 +29,31 @@ public class HudRenderer {
         );
     }
 
+    // Вызывается каждый тик из TemplateModClient
+    public static void tickAnimations() {
+        if (AimBot.enabled) {
+            aimBotHudAlpha = Math.min(1f, aimBotHudAlpha + 0.05f); // Плавное появление
+        } else {
+            aimBotHudAlpha = Math.max(0f, aimBotHudAlpha - 0.05f); // Плавное исчезновение
+        }
+    }
+
     private static void render(GuiGraphicsExtractor g, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
         if (client.gui.screen() instanceof HudEditScreen) return;
 
+        // Watermark (FPS + Лого)
         if (ClickGuiScreen.isModuleEnabled("Watermark")) {
             renderWatermark(g, client.font, FriendSyncManager.HUD_ELEMENTS.get("Watermark"), client.getFps());
         }
 
-        if (ClickGuiScreen.isModuleEnabled("TargetHUD") && client.crosshairPickEntity instanceof LivingEntity target && target != client.player) {
-            renderTargetHud(g, client.font, FriendSyncManager.HUD_ELEMENTS.get("TargetHUD"),
-                    target.getName().getString(), target.getHealth(), target.getMaxHealth(), target.getAbsorptionAmount());
+        // AimBot HUD
+        if (ClickGuiScreen.isModuleEnabled("AimBotHUD") && aimBotHudAlpha > 0.01f) {
+            renderAimBotHud(g, client.font);
         }
 
+        // Друзья (HUD и стрелка)
         AbstractClientPlayer friend = FriendSyncManager.findTrackedFriend(client);
         if (friend != null) {
             if (ClickGuiScreen.isModuleEnabled("FriendHUD")) {
@@ -53,15 +70,49 @@ public class HudRenderer {
         }
     }
 
+    // Превью для редактора HUD (если используется HudEditScreen)
     public static void renderElementPreview(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg) {
         switch (cfg.id) {
             case "Watermark" -> renderWatermark(g, font, cfg, 144);
-            case "TargetHUD" -> renderTargetHud(g, font, cfg, "EnemyPlayer", 15.5f, 20.0f, 4.0f);
+            case "AimBotHUD" -> renderAimBotHudPreview(g, font);
             case "FriendHUD" -> renderFriendHudPreview(g, font, cfg);
             case "FriendArrow" -> renderFriendArrow(g, font, cfg, 0f, 42);
         }
     }
 
+    // === ОТРИСОВКА АИМБОТА ===
+    private static void renderAimBotHud(GuiGraphicsExtractor g, Font font) {
+        int alphaInt = (int)(aimBotHudAlpha * 255);
+        if (alphaInt <= 5) return;
+        
+        int bg = (alphaInt << 24) | (ClickGuiScreen.getCurrentCardBgColor() & 0x00FFFFFF);
+        int outline = (alphaInt << 24) | (ClickGuiScreen.getCurrentOutlineColor() & 0x00FFFFFF);
+        int accent = (alphaInt << 24) | (ClickGuiScreen.getCurrentAccentColor() & 0x00FFFFFF);
+        
+        String text = "AimBot ON";
+        int w = font.width(text) + 20;
+        int h = 16;
+        
+        drawRoundedRect(g, aimBotHudX, aimBotHudY, w, h, 5, bg);
+        drawRoundedOutline(g, aimBotHudX, aimBotHudY, w, h, 5, outline);
+        
+        g.text(font, Component.literal(text), (int)aimBotHudX + 10, (int)aimBotHudY + 4, accent, false);
+    }
+
+    private static void renderAimBotHudPreview(GuiGraphicsExtractor g, Font font) {
+        String text = "AimBot ON";
+        int w = font.width(text) + 20;
+        int h = 16;
+        int bg = ClickGuiScreen.getCurrentCardBgColor();
+        int outline = ClickGuiScreen.getCurrentOutlineColor();
+        int accent = ClickGuiScreen.getCurrentAccentColor();
+        
+        drawRoundedRect(g, aimBotHudX, aimBotHudY, w, h, 5, bg);
+        drawRoundedOutline(g, aimBotHudX, aimBotHudY, w, h, 5, outline);
+        g.text(font, Component.literal(text), (int)aimBotHudX + 10, (int)aimBotHudY + 4, accent, false);
+    }
+
+    // === WATERMARK ===
     private static void renderWatermark(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg, int fps) {
         int bg = ClickGuiScreen.getCurrentCardBgColor();
         int outline = ClickGuiScreen.getCurrentOutlineColor();
@@ -78,35 +129,8 @@ public class HudRenderer {
         g.pose().popMatrix();
     }
 
-    private static void renderTargetHud(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg,
-                                        String name, float hp, float maxHp, float abs) {
-        int bg = ClickGuiScreen.getCurrentCardBgColor();
-        int outline = ClickGuiScreen.getCurrentOutlineColor();
-        int accent = ClickGuiScreen.getCurrentAccentColor();
-
-        g.pose().pushMatrix();
-        g.pose().translate(cfg.x, cfg.y);
-        g.pose().scale(cfg.scale, cfg.scale);
-
-        drawPanel(g, 0, 0, cfg.baseWidth, cfg.baseHeight, bg, outline);
-        g.text(font, Component.literal("⚔ " + name), 7, 6, accent, false);
-
-        float ratio = Math.max(0f, Math.min(1f, hp / Math.max(1f, maxHp)));
-        int barW = cfg.baseWidth - 14;
-        g.fill(7, 19, 7 + barW, 25, 0x66000000);
-        g.fill(7, 19, 7 + (int) (barW * ratio), 25, accent);
-        if (abs > 0) {
-            float absRatio = Math.min(1f, abs / Math.max(1f, maxHp));
-            g.fill(7, 23, 7 + (int) (barW * absRatio), 25, 0xFFEAB308);
-        }
-
-        String hpStr = String.format("%.1f / %.0f HP", hp + abs, maxHp);
-        g.text(font, Component.literal(hpStr), 7, 30, 0xFFE4E4E7, false);
-
-        g.pose().popMatrix();
-    }
-    private static void renderFriendHud(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg,
-                                        Minecraft client, AbstractClientPlayer friend) {
+    // === ДРУЗЬЯ ===
+    private static void renderFriendHud(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg, Minecraft client, AbstractClientPlayer friend) {
         int bg = ClickGuiScreen.getCurrentCardBgColor();
         int outline = ClickGuiScreen.getCurrentOutlineColor();
         int accent = ClickGuiScreen.getCurrentAccentColor();
@@ -194,8 +218,7 @@ public class HudRenderer {
         g.pose().popMatrix();
     }
 
-    private static void renderFriendArrow(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg,
-                                          float relAngleRad, int dist) {
+    private static void renderFriendArrow(GuiGraphicsExtractor g, Font font, FriendSyncManager.HudElementConfig cfg, float relAngleRad, int dist) {
         int accent = ClickGuiScreen.getCurrentAccentColor();
 
         g.pose().pushMatrix();
@@ -228,5 +251,45 @@ public class HudRenderer {
         g.fill(x, y + h - 1, x + w, y + h, outline);
         g.fill(x, y, x + 1, y + h, outline);
         g.fill(x + w - 1, y, x + w, y + h, outline);
+    }
+
+    // Хелперы для закругленных углов
+    private static void drawRoundedRect(GuiGraphicsExtractor g, float x, float y, int w, int h, int r, int color) {
+        r = Math.min(r, Math.min(w / 2, h / 2));
+        if (r <= 0) { g.fill((int)x, (int)y, (int)x + w, (int)y + h, color); return; }
+        g.fill((int)x, (int)y + r, (int)x + w, (int)y + h - r, color);
+        for (int i = 0; i < r; i++) {
+            float dy = r - i - 0.5f;
+            int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+            g.fill((int)x + dx, (int)y + i, (int)x + w - dx, (int)y + i + 1, color);
+            g.fill((int)x + dx, (int)y + h - 1 - i, (int)x + w - dx, (int)y + h - i, color);
+        }
+    }
+
+    private static void drawRoundedOutline(GuiGraphicsExtractor g, float x, float y, int w, int h, int r, int color) {
+        r = Math.min(r, Math.min(w / 2, h / 2));
+        if (r <= 0) {
+            g.fill((int)x, (int)y, (int)x + w, (int)y + 1, color);
+            g.fill((int)x, (int)y + h - 1, (int)x + w, (int)y + h, color);
+            g.fill((int)x, (int)y, (int)x + 1, (int)y + h, color);
+            g.fill((int)x + w - 1, (int)y, (int)x + w, (int)y + h, color);
+            return;
+        }
+        g.fill((int)x + r, (int)y, (int)x + w - r, (int)y + 1, color);
+        g.fill((int)x + r, (int)y + h - 1, (int)x + w - r, (int)y + h, color);
+        g.fill((int)x, (int)y + r, (int)x + 1, (int)y + h - r, color);
+        g.fill((int)x + w - 1, (int)y + r, (int)x + w, (int)y + h - r, color);
+
+        int prevDx = r;
+        for (int i = 0; i < r; i++) {
+            float dy = r - i - 0.5f;
+            int dx = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+            int span = Math.max(1, prevDx - dx);
+            g.fill((int)x + dx, (int)y + i, (int)x + dx + span, (int)y + i + 1, color);
+            g.fill((int)x + w - dx - span, (int)y + i, (int)x + w - dx, (int)y + i + 1, color);
+            g.fill((int)x + dx, (int)y + h - 1 - i, (int)x + dx + span, (int)y + h - i, color);
+            g.fill((int)x + w - dx - span, (int)y + h - 1 - i, (int)x + w - dx, (int)y + h - i, color);
+            prevDx = dx;
+        }
     }
 }
