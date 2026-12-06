@@ -34,4 +34,28 @@ public class RotationUtils {
         float pitch = (float) -Math.toDegrees(Math.atan2(dy, dist));
         return new float[]{yaw, pitch};
     }
+
+    public static float getSensitivity(float rotation) {
+        float gcd = getGCD();
+        return Math.round(rotation / gcd) * gcd;
+    }
+
+    public static float[] applyBezier(float currentYaw, float currentPitch, float targetYaw, float targetPitch, float t) {
+        // Сложная кривая Безье для сверхплавных поворотов
+        float control1X = currentYaw + (targetYaw - currentYaw) * 0.3f;
+        float control1Y = currentPitch + (targetPitch - currentPitch) * 0.3f;
+        float control2X = currentYaw + (targetYaw - currentYaw) * 0.7f;
+        float control2Y = currentPitch + (targetPitch - currentPitch) * 0.7f;
+
+        float u = 1 - t;
+        float tt = t * t;
+        float uu = u * u;
+        float uuu = uu * u;
+        float ttt = tt * t;
+
+        float yaw = uuu * currentYaw + 3 * uu * t * control1X + 3 * u * tt * control2X + ttt * targetYaw;
+        float pitch = uuu * currentPitch + 3 * uu * t * control1Y + 3 * u * tt * control2Y + ttt * targetPitch;
+
+        return new float[]{yaw, pitch};
+    }
 }
