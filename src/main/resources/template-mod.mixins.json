@@ -6,7 +6,8 @@
 	"mixins": [],
 	"client": [
 		"MouseHandlerMixin",
-		"CameraMixin"
+		"CameraMixin",
+		"FrustumMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
