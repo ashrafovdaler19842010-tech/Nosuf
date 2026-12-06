@@ -3,6 +3,7 @@ package com.example.client.killaura;
 import com.example.client.killaura.utils.ClickManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffects;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class TriggerBotManager {
@@ -10,6 +11,7 @@ public class TriggerBotManager {
     
     public static boolean useSprintReset = true;
     public static boolean fallOneHit = false; 
+    public static boolean onlyCrits = true;
     public static float attackRange = 3.0f;
 
     private static boolean hasHitThisFall = false;
@@ -21,14 +23,22 @@ public class TriggerBotManager {
             return;
         }
 
-        // TriggerBot: бьем только если смотрим на цель
+        // TriggerBot: смотрим ли на цель?
         if (mc.crosshairPickEntity != target) return;
         
         // Строго 3 блока
         if (mc.player.distanceTo(target) > attackRange) return;
+        
+        // Кулдаун атаки
         if (mc.player.getAttackStrengthScale(1.5F) < 0.93F) return;
 
-        // Fall One Hit
+        // Только криты
+        if (onlyCrits) {
+            boolean canCrit = mc.player.fallDistance > 0 && !mc.player.onGround() && !mc.player.onClimbable() && !mc.player.isInWater();
+            if (!canCrit) return;
+        }
+
+        // Fall One Hit (один удар за прыжок)
         if (fallOneHit) {
             if (!mc.player.onGround()) {
                 if (hasHitThisFall) return; 
@@ -37,7 +47,7 @@ public class TriggerBotManager {
             }
         }
 
-        // Sprint Reset
+        // Сброс спринта
         if (useSprintReset && mc.player.isSprinting()) {
             boolean wasSprint = mc.options.keySprint.isDown();
             boolean wasForward = mc.options.keyUp.isDown();
@@ -55,7 +65,7 @@ public class TriggerBotManager {
             if (wasForward) mc.options.keyUp.setDown(true);
         }
 
-        // Реальный клик (с анимацией)
+        // РЕАЛЬНЫЙ удар (с анимацией)
         ClickManager.performRealClick(target);
 
         if (fallOneHit && !mc.player.onGround()) {
