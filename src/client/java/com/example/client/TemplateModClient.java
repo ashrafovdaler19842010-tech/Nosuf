@@ -26,6 +26,7 @@ public class TemplateModClient implements ClientModInitializer {
     );
 
     public static KeyMapping TRIGGER_BOT_KEY;
+    public static KeyMapping AIM_BOT_KEY;
     private static boolean wasMiddleDown = false;
 
     @Override
@@ -39,10 +40,10 @@ public class TemplateModClient implements ClientModInitializer {
         }
 
         TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.nosuf.triggerbot",
-            InputConstants.Type.KEYBOARD,
-            InputConstants.UNKNOWN.getValue(),
-            NOSUF_CATEGORY
+            "key.nosuf.triggerbot", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), NOSUF_CATEGORY
+        ));
+        AIM_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.nosuf.aimbot", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), NOSUF_CATEGORY
         ));
 
         HudRenderer.register();
@@ -50,27 +51,30 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            // === AIMBOT ===
-            // Вызывается каждый тик, независимо от триггербота.
-            // Внутри проверяется AimBot.enabled и все настройки.
             AimBot.onTick();
 
-            // === TRIGGERBOT (вкл/выкл по бинду) ===
+            // TriggerBot toggle
             while (TRIGGER_BOT_KEY.consumeClick()) {
                 ConditionChecker.enabled = !ConditionChecker.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
-                    if (mod.name.equals("TriggerBot")) {
-                        mod.enabled = ConditionChecker.enabled;
-                    }
+                    if (mod.name.equals("TriggerBot")) mod.enabled = ConditionChecker.enabled;
                 }
+                ConfigManager.save();
             }
 
-            // === TRIGGERBOT (удар) ===
+            // AimBot toggle
+            while (AIM_BOT_KEY.consumeClick()) {
+                AimBot.enabled = !AimBot.enabled;
+                for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
+                    if (mod.name.equals("AimBot")) mod.enabled = AimBot.enabled;
+                }
+                ConfigManager.save();
+            }
+
             if (ConditionChecker.isReadyToAttack()) {
                 ClickSimulator.simulateLeftClick();
             }
 
-            // === Друзья на среднюю кнопку мыши ===
             if (client.gui.screen() != null) return;
 
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
