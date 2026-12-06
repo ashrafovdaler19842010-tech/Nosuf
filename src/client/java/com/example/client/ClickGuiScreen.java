@@ -866,4 +866,4 @@ public class ClickGuiScreen extends Screen {
         super.removed();
         ConfigManager.save(); // Сохраняем при выходе из GUI
 }
-   
+}   
