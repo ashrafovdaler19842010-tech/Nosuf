@@ -1,18 +1,20 @@
 package com.example.client.killaura;
 
-import com.example.client.killaura.utils.ClickManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.effect.MobEffects;
+
 import java.util.concurrent.ThreadLocalRandom;
 
 public class TriggerBotManager {
     private static final Minecraft mc = Minecraft.getInstance();
     
     public static boolean useSprintReset = true;
+    public static int sprintResetType = 0; // 0=Normal, 1=Legit
     public static boolean fallOneHit = false; 
     public static boolean onlyCrits = true;
     public static float attackRange = 3.0f;
+    public static boolean freeLookSetting = true; // Настройка для GUI
 
     private static boolean hasHitThisFall = false;
 
@@ -23,9 +25,6 @@ public class TriggerBotManager {
             return;
         }
 
-        // TriggerBot: смотрим ли на цель?
-        if (mc.crosshairPickEntity != target) return;
-        
         // Строго 3 блока
         if (mc.player.distanceTo(target) > attackRange) return;
         
@@ -38,7 +37,7 @@ public class TriggerBotManager {
             if (!canCrit) return;
         }
 
-        // Fall One Hit (один удар за прыжок)
+        // Fall One Hit
         if (fallOneHit) {
             if (!mc.player.onGround()) {
                 if (hasHitThisFall) return; 
@@ -47,7 +46,7 @@ public class TriggerBotManager {
             }
         }
 
-        // Сброс спринта
+        // Сброс спринта (Исправленный)
         if (useSprintReset && mc.player.isSprinting()) {
             boolean wasSprint = mc.options.keySprint.isDown();
             boolean wasForward = mc.options.keyUp.isDown();
@@ -65,8 +64,9 @@ public class TriggerBotManager {
             if (wasForward) mc.options.keyUp.setDown(true);
         }
 
-        // РЕАЛЬНЫЙ удар (с анимацией)
-        ClickManager.performRealClick(target);
+        // РЕАЛЬНЫЙ КЛИК (Логика из Meteorist)
+        mc.gameMode.attack(mc.player, target);
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
 
         if (fallOneHit && !mc.player.onGround()) {
             hasHitThisFall = true;
