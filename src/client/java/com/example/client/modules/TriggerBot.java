@@ -35,6 +35,7 @@ public class TriggerBot {
         if (mc.player == null || mc.level == null || mc.player.isDeadOrDying() || mc.gui.screen() != null) return;
 
         // 1. Проверка на цель (смотрим ли мы на игрока)
+        // Используем crosshairPickEntity, так как это ванильный рейкаст
         if (!(mc.crosshairPickEntity instanceof Player target)) return;
         if (target == mc.player) return;
 
@@ -48,26 +49,31 @@ public class TriggerBot {
         if (onlySword && !mc.player.getMainHandItem().is(ItemTags.SWORDS)) return;
 
         // 5. Проверка кулдауна атаки (махов)
-        if (mc.player.getAttackStrengthScale(1.5F) < 0.93F) return;
+        if (mc.player.getAttackStrengthScale(0.5F) < 0.93F) return;
 
         // 6. Проверка состояния в воде
         boolean isInWater = mc.player.isInWater() || mc.player.isInLava();
         
-        // 7. Проверка на криты
+        // 7. Проверка на криты (как в ваниле)
         if (onlyCrits && !isInWater) {
             boolean isCritical = mc.player.fallDistance > 0.0F && !mc.player.onGround() 
                     && !mc.player.onClimbable() && !mc.player.isInWater() 
                     && !mc.player.hasEffect(MobEffects.BLINDNESS) && mc.player.getVehicle() == null;
             
-            if (!isCritical) return;
+            if (!isCritical) {
+                // Сбрасываем флаг, если мы не в крите (например, на земле)
+                hasHitThisFall = false;
+                return;
+            }
         }
 
         // 8. Логика Fall One Hit (Один удар за прыжок)
         if (fallOneHit && !isInWater) {
-            if (mc.player.onGround()) {
+            // Сбрасываем флаг, если мы на земле или падение остановилось
+            if (mc.player.onGround() || mc.player.fallDistance <= 0.1F) {
                 hasHitThisFall = false;
-            } else {
-                if (hasHitThisFall) return; // Уже били в этом полете
+            } else if (hasHitThisFall) {
+                return; // Уже били в этом полете
             }
         }
 
@@ -76,16 +82,11 @@ public class TriggerBot {
         if (now - lastAttackTime < currentDelay) return;
 
         // === ВЫПОЛНЕНИЕ УДАРА ===
-        performAttack(target, isInWater);
-    }
-
-    private static void performAttack(Player target, boolean isInWater) {
-        // Делаем реальный удар (пакет атаки)
-        mc.gameMode.attack(mc.player, target);
         
-        // Свайп рукой (виден всем) - ИСПРАВЛЕНО ПОД 26.3
-        // Берем анимацию атаки прямо из предмета в руке
-        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), true);
+        // ВАЖНО: Сначала отправляем анимацию (swing), потом пакет атаки (attack).
+        // Это нужно для обхода античитов, которые проверяют наличие взмаха перед ударом.
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
+        mc.gameMode.attack(mc.player, target);
 
         // Обновляем тайминги
         lastAttackTime = System.currentTimeMillis();
