@@ -354,6 +354,7 @@ public class ClickGuiScreen extends Screen {
                         mod.enabled = !mod.enabled;
                         if (mod.name.equals("TriggerBot")) ConditionChecker.enabled = mod.enabled;
                         if (mod.name.equals("AimBot")) AimBot.enabled = mod.enabled;
+                        ConfigManager.save();
                         playGuiSound(); return true;
                     }
                     mod.expanded = !mod.expanded;
@@ -365,35 +366,35 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { ConditionChecker.onlyCrits = !ConditionChecker.onlyCrits; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { ConditionChecker.onlySword = !ConditionChecker.onlySword; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { ConditionChecker.sprintReset = !ConditionChecker.sprintReset; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { ConditionChecker.waterAttack = !ConditionChecker.waterAttack; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { ConditionChecker.onlyCrits = !ConditionChecker.onlyCrits; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { ConditionChecker.onlySword = !ConditionChecker.onlySword; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { ConditionChecker.sprintReset = !ConditionChecker.sprintReset; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { ConditionChecker.waterAttack = !ConditionChecker.waterAttack; ConfigManager.save(); playGuiSound(); return true; }
                         
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { ConditionChecker.minCooldown--; if (ConditionChecker.minCooldown < 0) ConditionChecker.minCooldown = 0; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { ConditionChecker.minCooldown++; if (ConditionChecker.minCooldown > 100) ConditionChecker.minCooldown = 100; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { ConditionChecker.minCooldown--; if (ConditionChecker.minCooldown < 0) ConditionChecker.minCooldown = 0; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { ConditionChecker.minCooldown++; if (ConditionChecker.minCooldown > 100) ConditionChecker.minCooldown = 100; ConfigManager.save(); playGuiSound(); return true; }
                         
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; ConfigManager.save(); playGuiSound(); return true; }
                     }
                     else if (mod.name.equals("AimBot")) {
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { AimBot.onlySword = !AimBot.onlySword; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { AimBot.onlyX = !AimBot.onlyX; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { AimBot.smooth = !AimBot.smooth; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { AimBot.beforeHitbox = !AimBot.beforeHitbox; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { AimBot.useInOut = !AimBot.useInOut; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { AimBot.onlySword = !AimBot.onlySword; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { AimBot.onlyX = !AimBot.onlyX; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { AimBot.smooth = !AimBot.smooth; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { AimBot.beforeHitbox = !AimBot.beforeHitbox; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { AimBot.useInOut = !AimBot.useInOut; ConfigManager.save(); playGuiSound(); return true; }
 
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15))  { AimBot.range = Math.max(1.0, AimBot.range - 0.5); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15))  { AimBot.range = Math.min(6.0, AimBot.range + 0.5); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15))  { AimBot.range = Math.max(1.0, AimBot.range - 0.5); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15))  { AimBot.range = Math.min(6.0, AimBot.range + 0.5); ConfigManager.save(); playGuiSound(); return true; }
                         
-                        if (isInside(lx, ly, cardX + 10, subY + 125, 20, 15))  { AimBot.fov = Math.max(30.0, AimBot.fov - 10.0); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 125, 20, 15))  { AimBot.fov = Math.min(360.0, AimBot.fov + 10.0); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 125, 20, 15))  { AimBot.fov = Math.max(30.0, AimBot.fov - 10.0); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 125, 20, 15))  { AimBot.fov = Math.min(360.0, AimBot.fov + 10.0); ConfigManager.save(); playGuiSound(); return true; }
 
-                        if (isInside(lx, ly, cardX + 10, subY + 145, 20, 15))  { AimBot.speed = Math.max(0.05, AimBot.speed - 0.05); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 145, 20, 15))  { AimBot.speed = Math.min(1.0, AimBot.speed + 0.05); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 145, 20, 15))  { AimBot.speed = Math.max(0.05, AimBot.speed - 0.05); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 145, 20, 15))  { AimBot.speed = Math.min(1.0, AimBot.speed + 0.05); ConfigManager.save(); playGuiSound(); return true; }
 
-                        if (isInside(lx, ly, cardX + 10, subY + 165, 20, 15))  { AimBot.aimHeight = Math.max(0.1, AimBot.aimHeight - 0.05); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 165, 20, 15))  { AimBot.aimHeight = Math.min(1.0, AimBot.aimHeight + 0.05); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 165, 20, 15))  { AimBot.aimHeight = Math.max(0.1, AimBot.aimHeight - 0.05); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 165, 20, 15))  { AimBot.aimHeight = Math.min(1.0, AimBot.aimHeight + 0.05); ConfigManager.save(); playGuiSound(); return true; }
                     }
                     if (mod.name.equals("TriggerBot")) modY += 140;
                     else if (mod.name.equals("AimBot")) modY += 190;
@@ -761,6 +762,8 @@ public class ClickGuiScreen extends Screen {
                 InputConstants.Key newKey = InputConstants.Type.KEYBOARD.getOrCreate(event.key());
                 if (listeningModule.name.equals("TriggerBot")) {
                     TemplateModClient.TRIGGER_BOT_KEY.setKey(newKey);
+                } else if (listeningModule.name.equals("AimBot")) {
+                    TemplateModClient.AIM_BOT_KEY.setKey(newKey);
                 }
                 listeningModule.boundKey = newKey.getValue();
             }
