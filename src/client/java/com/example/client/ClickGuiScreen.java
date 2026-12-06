@@ -43,12 +43,14 @@ public class ClickGuiScreen extends Screen {
 
     private static VisualModule listeningModule = null;
 
+    // Переменная для скролла
+    private static float scrollOffset = 0;
+
     static {
         MODULES.add(new VisualModule("TriggerBot", "Автоудар по цели под прицелом", Category.COMBAT, false));
         MODULES.add(new VisualModule("AimBot", "Плавное наведение на цель", Category.COMBAT, false));
-        MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
+        MODULES.add(new VisualModule("AimBotHUD", "Отображает статус AimBot на экране", Category.RENDER, false));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
-        
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
         MODULES.add(new VisualModule("Watermark", "Отображает логотип клиента и FPS в углу", Category.HUD, true));
     }
@@ -140,6 +142,7 @@ public class ClickGuiScreen extends Screen {
         this.openTimeMs = System.currentTimeMillis();
         this.openColorDropdown = -1;
         this.listeningModule = null;
+        scrollOffset = 0; // Сбрасываем скролл при открытии
 
         if (savedX < 0 || savedY < 0) {
             savedX = (this.width - BASE_WIDTH * scale) / 2f;
@@ -259,6 +262,26 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
+    // === ОБРАБОТКА СКРОЛЛА КОЛЕСИКОМ ===
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        double contentX = isMirrored() ? 0 : SIDEBAR_WIDTH;
+        double contentW = BASE_WIDTH - SIDEBAR_WIDTH;
+        float animY = getAnimatedY();
+        double lx = (mouseX - guiX) / scale;
+        double ly = (mouseY - animY) / scale;
+
+        // Проверяем, что курсор находится в области модулей
+        if (lx >= contentX && lx <= contentX + contentW && ly >= 48 && ly <= BASE_HEIGHT) {
+            scrollOffset += (float) (verticalAmount * 20);
+            // Ограничиваем скролл (вверх до 0, вниз до -600 чтобы далеко не улетало)
+            if (scrollOffset > 0) scrollOffset = 0;
+            if (scrollOffset < -600) scrollOffset = -600;
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
@@ -266,6 +289,9 @@ public class ClickGuiScreen extends Screen {
         float animY = getAnimatedY();
         double lx = (mouseX - guiX) / scale;
         double ly = (mouseY - animY) / scale;
+        
+        // Координата Y с учетом скролла
+        double modLy = ly - scrollOffset;
 
         if (!isInside(lx, ly, 0, 0, BASE_WIDTH, BASE_HEIGHT)) {
             searchFocused = false;
@@ -287,6 +313,7 @@ public class ClickGuiScreen extends Screen {
         int contentX = mirrored ? 0 : SIDEBAR_WIDTH;
         int contentW = BASE_WIDTH - SIDEBAR_WIDTH;
 
+        // Обработка выпадающего списка цветов (в настройках)
         if (selectedCategory == Category.SETTINGS && openColorDropdown != -1) {
             int cardX = contentX + 10;
             int cardW = contentW - 20;
@@ -315,6 +342,7 @@ public class ClickGuiScreen extends Screen {
             } else openColorDropdown = -1;
         }
 
+        // Обработка кликов по категориям (Сайдбар)
         int catY = 48;
         for (Category cat : Category.values()) {
             int itemY = (cat == Category.SETTINGS) ? (BASE_HEIGHT - 32) : catY;
@@ -324,6 +352,7 @@ public class ClickGuiScreen extends Screen {
                     searchQuery = "";
                     searchFocused = false;
                     openColorDropdown = -1;
+                    scrollOffset = 0; // Сбрасываем скролл при смене категории
                     playGuiSound();
                 }
                 return true;
@@ -336,9 +365,11 @@ public class ClickGuiScreen extends Screen {
         int searchX = contentX + 10;
 
         if (selectedCategory != Category.SETTINGS) {
+            // Поиск
             if (isInside(lx, ly, searchX, topY, searchW, 20)) { searchFocused = true; playGuiSound(); return true; }
             else searchFocused = false;
 
+            // Клики по модулям (используем modLy с учетом скролла)
             int modY = 48;
             for (VisualModule mod : MODULES) {
                 boolean matchesSearch = !searchQuery.isEmpty() && mod.name.toLowerCase().contains(searchQuery.toLowerCase());
@@ -348,9 +379,9 @@ public class ClickGuiScreen extends Screen {
                 int cardX = contentX + 10;
                 int cardW = contentW - 20;
                 
-                if (isInside(lx, ly, cardX, modY, cardW, 38)) {
-                    if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) { listeningModule = mod; playGuiSound(); return true; }
-                    if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
+                if (isInside(lx, modLy, cardX, modY, cardW, 38)) {
+                    if (isInside(lx, modLy, cardX + cardW - 25, modY + 11, 20, 16)) { listeningModule = mod; playGuiSound(); return true; }
+                    if (isInside(lx, modLy, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
                         if (mod.name.equals("TriggerBot")) ConditionChecker.enabled = mod.enabled;
                         if (mod.name.equals("AimBot")) AimBot.enabled = mod.enabled;
@@ -363,38 +394,39 @@ public class ClickGuiScreen extends Screen {
                 
                 modY += 44;
 
+                // Клики по настройкам модулей
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { ConditionChecker.onlyCrits = !ConditionChecker.onlyCrits; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { ConditionChecker.onlySword = !ConditionChecker.onlySword; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { ConditionChecker.sprintReset = !ConditionChecker.sprintReset; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { ConditionChecker.waterAttack = !ConditionChecker.waterAttack; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 5, 200, 15))  { ConditionChecker.onlyCrits = !ConditionChecker.onlyCrits; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 25, 200, 15)) { ConditionChecker.onlySword = !ConditionChecker.onlySword; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 45, 200, 15)) { ConditionChecker.sprintReset = !ConditionChecker.sprintReset; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 65, 200, 15)) { ConditionChecker.waterAttack = !ConditionChecker.waterAttack; ConfigManager.save(); playGuiSound(); return true; }
                         
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { ConditionChecker.minCooldown--; if (ConditionChecker.minCooldown < 0) ConditionChecker.minCooldown = 0; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { ConditionChecker.minCooldown++; if (ConditionChecker.minCooldown > 100) ConditionChecker.minCooldown = 100; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 85, 20, 15))  { ConditionChecker.minCooldown--; if (ConditionChecker.minCooldown < 0) ConditionChecker.minCooldown = 0; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 35, subY + 85, 20, 15))  { ConditionChecker.minCooldown++; if (ConditionChecker.minCooldown > 100) ConditionChecker.minCooldown = 100; ConfigManager.save(); playGuiSound(); return true; }
                         
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; ConfigManager.save(); playGuiSound(); return true; }
                     }
                     else if (mod.name.equals("AimBot")) {
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { AimBot.onlySword = !AimBot.onlySword; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { AimBot.onlyX = !AimBot.onlyX; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { AimBot.smooth = !AimBot.smooth; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { AimBot.beforeHitbox = !AimBot.beforeHitbox; ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { AimBot.useInOut = !AimBot.useInOut; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 5, 200, 15))  { AimBot.onlySword = !AimBot.onlySword; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 25, 200, 15)) { AimBot.onlyX = !AimBot.onlyX; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 45, 200, 15)) { AimBot.smooth = !AimBot.smooth; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 65, 200, 15)) { AimBot.beforeHitbox = !AimBot.beforeHitbox; ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 85, 200, 15)) { AimBot.useInOut = !AimBot.useInOut; ConfigManager.save(); playGuiSound(); return true; }
 
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15))  { AimBot.range = Math.max(1.0, AimBot.range - 0.5); ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15))  { AimBot.range = Math.min(6.0, AimBot.range + 0.5); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 105, 20, 15))  { AimBot.range = Math.max(1.0, AimBot.range - 0.5); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 35, subY + 105, 20, 15))  { AimBot.range = Math.min(6.0, AimBot.range + 0.5); ConfigManager.save(); playGuiSound(); return true; }
                         
-                        if (isInside(lx, ly, cardX + 10, subY + 125, 20, 15))  { AimBot.fov = Math.max(30.0, AimBot.fov - 10.0); ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 125, 20, 15))  { AimBot.fov = Math.min(360.0, AimBot.fov + 10.0); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 125, 20, 15))  { AimBot.fov = Math.max(30.0, AimBot.fov - 10.0); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 35, subY + 125, 20, 15))  { AimBot.fov = Math.min(360.0, AimBot.fov + 10.0); ConfigManager.save(); playGuiSound(); return true; }
 
-                        if (isInside(lx, ly, cardX + 10, subY + 145, 20, 15))  { AimBot.speed = Math.max(0.05, AimBot.speed - 0.05); ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 145, 20, 15))  { AimBot.speed = Math.min(1.0, AimBot.speed + 0.05); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 145, 20, 15))  { AimBot.speed = Math.max(0.05, AimBot.speed - 0.05); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 35, subY + 145, 20, 15))  { AimBot.speed = Math.min(1.0, AimBot.speed + 0.05); ConfigManager.save(); playGuiSound(); return true; }
 
-                        if (isInside(lx, ly, cardX + 10, subY + 165, 20, 15))  { AimBot.aimHeight = Math.max(0.1, AimBot.aimHeight - 0.05); ConfigManager.save(); playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 35, subY + 165, 20, 15))  { AimBot.aimHeight = Math.min(1.0, AimBot.aimHeight + 0.05); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 10, subY + 165, 20, 15))  { AimBot.aimHeight = Math.max(0.1, AimBot.aimHeight - 0.05); ConfigManager.save(); playGuiSound(); return true; }
+                        if (isInside(lx, modLy, cardX + 35, subY + 165, 20, 15))  { AimBot.aimHeight = Math.min(1.0, AimBot.aimHeight + 0.05); ConfigManager.save(); playGuiSound(); return true; }
                     }
                     if (mod.name.equals("TriggerBot")) modY += 140;
                     else if (mod.name.equals("AimBot")) modY += 190;
@@ -402,6 +434,7 @@ public class ClickGuiScreen extends Screen {
                 }
             }
         } else {
+            // Настройки (Settings)
             int cardX = contentX + 10;
             int cardW = contentW - 20;
 
@@ -550,6 +583,7 @@ public class ClickGuiScreen extends Screen {
         int searchX = contentX + 10;
 
         if (selectedCategory != Category.SETTINGS) {
+            // Поиск
             drawFastRoundedRect(g, searchX, topY, searchW, 20, 6, cardBg);
             if (searchFocused) drawFullRoundedOutline(g, searchX, topY, searchW, 20, 6, outline);
 
@@ -559,7 +593,16 @@ public class ClickGuiScreen extends Screen {
 
             g.fill(contentX, 38, contentX + contentW, 39, 0x1FFFFFFF);
 
-            int modY = 48;
+            // === ВКЛЮЧАЕМ ОБРЕЗКУ (SCISSOR) ===
+            // Обрезаем область от линии под поиском до низа GUI
+            int scissorX1 = (int) (guiX + contentX * scale);
+            int scissorY1 = (int) (animY + 39 * scale);
+            int scissorX2 = (int) (guiX + (contentX + contentW) * scale);
+            int scissorY2 = (int) (animY + BASE_HEIGHT * scale);
+            g.enableScissor(scissorX1, scissorY1, scissorX2, scissorY2);
+
+            int modY = 48 + (int) scrollOffset; // Применяем скролл
+
             for (VisualModule mod : MODULES) {
                 boolean matchesSearch = !searchQuery.isEmpty() && mod.name.toLowerCase().contains(searchQuery.toLowerCase());
                 if (searchQuery.isEmpty() && mod.category != selectedCategory) continue;
@@ -568,7 +611,8 @@ public class ClickGuiScreen extends Screen {
                 int cardX = contentX + 10;
                 int cardW = contentW - 20;
                 int cardH = 38;
-                boolean modHovered = isInside(localMouseX, localMouseY, cardX, modY, cardW, cardH);
+                // Ховер считается с учетом скролла
+                boolean modHovered = isInside(localMouseX, localMouseY - scrollOffset, cardX, modY, cardW, cardH);
 
                 int cBg = mod.enabled ? brighten(cardBg, 10) : (modHovered ? brighten(cardBg, 5) : cardBg);
                 drawFastRoundedRect(g, cardX, modY, cardW, cardH, 7, cBg);
@@ -638,7 +682,10 @@ public class ClickGuiScreen extends Screen {
                     modY += subHeight;
                 }
             }
+            // === ВЫКЛЮЧАЕМ ОБРЕЗКУ ===
+            g.disableScissor();
         } else {
+            // Настройки (Settings)
             drawStyledText(g, "Settings", contentX + 12, topY + 6, 0xFFFFFFFF);
             g.fill(contentX, 38, contentX + contentW, 39, 0x1FFFFFFF);
 
