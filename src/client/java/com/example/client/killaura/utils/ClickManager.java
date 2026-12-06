@@ -10,10 +10,10 @@ public class ClickManager {
     public static void performRealClick(LivingEntity target) {
         if (mc.player == null || mc.gameMode == null) return;
         
-        // 1. Сама атака (отправляет пакет на сервер)
+        // 1. Атака (отправляет пакет на сервер)
         mc.gameMode.attack(mc.player, target);
         
-        // 2. Анимация руки (визуал для тебя и для сервера)
+        // 2. Анимация руки (визуал)
         mc.player.swing(InteractionHand.MAIN_HAND, true);
     }
 }
