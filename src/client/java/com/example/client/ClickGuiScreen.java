@@ -47,10 +47,6 @@ public class ClickGuiScreen extends Screen {
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         
-        // Новые модули Render
-        MODULES.add(new VisualModule("NoRender", "Убирает туман, темноту и свечение", Category.RENDER, false));
-        MODULES.add(new VisualModule("FullBright", "Максимальная яркость (гамма)", Category.RENDER, false));
-        
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
         MODULES.add(new VisualModule("Watermark", "Отображает логотип клиента и FPS в углу", Category.HUD, true));
     }
