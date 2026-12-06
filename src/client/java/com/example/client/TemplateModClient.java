@@ -1,5 +1,7 @@
 package com.example.client;
 
+import com.example.client.killaura.KillAuraManager;
+import com.example.client.killaura.utils.FreeLookManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -36,32 +38,24 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            // 1. Принудительно выключаем Free Look, если KillAura выключена
-            if (!KillAuraModule.enabled) {
-                KillAuraModule.freeLookEnabled = false;
-            }
-
-            // 2. Логика Free Look (только если открыт мир и включена аура)
-            if (client.gui.screen() == null && KillAuraModule.enabled) {
+            // Free Look работает только если килка включена и открыт мир
+            if (client.gui.screen() == null && KillAuraModule.enabled && TriggerBotManager.freeLookSetting) {
                 boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
                 if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
-                    KillAuraModule.toggleFreeLook();
+                    FreeLookManager.toggle();
                 }
                 wasFreeLookKeyDown = isFreeLookKeyDown;
             } else {
-                // Если открыли меню (или аура выключена), принудительно выключаем Free Look
-                if (KillAuraModule.freeLookEnabled) {
-                    KillAuraModule.freeLookEnabled = false;
-                }
+                FreeLookManager.enabled = false;
                 wasFreeLookKeyDown = false;
             }
 
-            // 3. Тик самой KillAura (работает даже в меню)
-            KillAuraModule.tick();
+            KillAuraManager.enabled = KillAuraModule.enabled;
+            KillAuraManager.tick();
 
-            // 4. Бинды и друзья (только когда GUI закрыт)
             if (client.gui.screen() != null) return;
-
+            
+            // Бинды
             for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                 if (mod.boundKey != -1) {
                     boolean isDown = InputConstants.isKeyDown(mod.boundKey);
@@ -75,6 +69,7 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
+            // Друзья
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
@@ -98,7 +93,7 @@ public class TemplateModClient implements ClientModInitializer {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
                 client.execute(() -> {
-                    KillAuraModule.freeLookEnabled = false; // Выключаем перед открытием
+                    FreeLookManager.enabled = false;
                     client.gui.setScreen(new ClickGuiScreen());
                 });
                 return false;
