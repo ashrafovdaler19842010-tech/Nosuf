@@ -2,10 +2,9 @@ package com.example.client.mixin;
 
 import com.example.client.ClickGuiScreen;
 import net.minecraft.client.Camera;
-import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,10 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class NoRenderMixin {
 
     // Убираем туман (Fog)
-    @Inject(method = "setupFog", at = @At("HEAD"), cancellable = true)
-    private static void removeFog(Camera camera, FogRenderer.FogType fogType, float viewDistance, boolean thickFog, float tickDelta, CallbackInfoReturnable<FogRenderer.FogData> cir) {
+    @Inject(method = "applyFog", at = @At("HEAD"), cancellable = true)
+    private void removeFog(Camera camera, int viewDistance, boolean thick, net.minecraft.client.renderer.RenderTickCounter tickCounter, float skyDarkness, net.minecraft.client.multiplayer.ClientLevel world, CallbackInfoReturnable<org.joml.Vector4f> cir) {
         if (ClickGuiScreen.isModuleEnabled("NoRender")) {
-            cir.setReturnValue(null); // Отменяем туман
+            cir.setReturnValue(new org.joml.Vector4f(0, 0, 0, 0)); // Прозрачный туман
         }
     }
 
@@ -33,7 +32,7 @@ public class NoRenderMixin {
 
     // Убираем свечение (Glow / Outline)
     @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
-    private void removeGlow(CallbackInfoReturnable<RenderType> cir) {
+    private void removeGlow(CallbackInfoReturnable<net.minecraft.client.renderer.RenderType> cir) {
         if (ClickGuiScreen.isModuleEnabled("NoRender")) {
             cir.setReturnValue(null);
         }
