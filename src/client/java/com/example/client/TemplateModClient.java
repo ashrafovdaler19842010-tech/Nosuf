@@ -2,6 +2,7 @@ package com.example.client;
 
 import com.example.client.killaura.KillAuraManager;
 import com.example.client.killaura.utils.FreeLookManager;
+import com.example.client.killaura.TriggerBotManager; // <--- ДОБАВЛЕН ИМПОРТ
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -38,7 +39,7 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            // Free Look работает только если килка включена и открыт мир
+            // Free Look работает только если килка включена, включена галочка FreeLook и открыт мир
             if (client.gui.screen() == null && KillAuraModule.enabled && TriggerBotManager.freeLookSetting) {
                 boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
                 if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
@@ -50,6 +51,7 @@ public class TemplateModClient implements ClientModInitializer {
                 wasFreeLookKeyDown = false;
             }
 
+            // Тик килки
             KillAuraManager.enabled = KillAuraModule.enabled;
             KillAuraManager.tick();
 
