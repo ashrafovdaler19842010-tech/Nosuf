@@ -65,10 +65,12 @@ public class ConditionChecker {
 
         if (onlySword && !mc.player.getMainHandItem().is(ItemTags.SWORDS)) return false;
 
-        // Защита от удара во время получения урона (чтобы криты работали)
-        if (mc.player.hurtTime > 0) return false;
+        // === УБРАНА ПРОВЕРКА hurtTime ===
+        // Теперь бот не блокируется на секунду после урона.
 
         if (onlyCrits) {
+            // Бьём только если падаем (y < 0) и не на земле.
+            // Если игрока подкинуло от урона (y >= 0), бот просто подождёт, пока он начнёт падать.
             if (mc.player.onGround() || mc.player.getDeltaMovement().y >= 0) return false;
         }
 
