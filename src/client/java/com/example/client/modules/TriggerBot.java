@@ -12,12 +12,11 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.SwingAnimation; // ✅ Новый пакет
+import net.minecraft.world.item.component.SwingAnimation; // ✅ ПРАВИЛЬНЫЙ ПАКЕТ
 
 public class TriggerBot {
     private static final Minecraft mc = Minecraft.getInstance();
 
-    // === НАСТРОЙКИ (Для GUI) ===
     public static boolean enabled = false;
     public static boolean onlyCrits = true;
     public static boolean attackWhileEating = false;
@@ -28,7 +27,6 @@ public class TriggerBot {
     public static boolean targetMonsters = true;
     public static boolean targetVillagers = true;
 
-    // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ ===
     private static boolean attackedThisJump = false;
     private static double lastVelocityY = 0;
     private static boolean peakReached = false;
@@ -41,7 +39,6 @@ public class TriggerBot {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (mc.gui.screen() != null) return;
 
-        // Сброс состояния при приземлении
         if (mc.player.onGround()) {
             attackedThisJump = false;
             lastVelocityY = 0;
@@ -49,7 +46,6 @@ public class TriggerBot {
             postPeakTicks = 0;
         }
 
-        // 1. Поиск цели
         LivingEntity target = null;
         Entity crosshair = mc.crosshairPickEntity;
         if (crosshair instanceof LivingEntity living && isValidTarget(living)) {
@@ -57,20 +53,16 @@ public class TriggerBot {
         }
         if (target == null) return;
 
-        // 2. Проверка "Бить когда ешь"
         if (!attackWhileEating && mc.player.isUsingItem() && !mc.player.getUseItem().is(Items.SHIELD)) {
             return;
         }
 
-        // 3. Проверка кулдауна атаки
         if (mc.player.getAttackStrengthScale(0.5F) < 0.9F) return;
 
-        // 4. Бить сквозь щит
         if (throughShield && mc.player.isUsingItem() && mc.player.getUseItem().is(Items.SHIELD)) {
-            mc.gameMode.releaseUsingItem(mc.player); // ✅ stopUsingItem -> releaseUsingItem
+            mc.gameMode.releaseUsingItem(mc.player);
         }
 
-        // 5. Только криты
         if (onlyCrits) {
             boolean canCrit = !mc.player.onGround() &&
                               !mc.player.isInWater() &&
@@ -85,10 +77,8 @@ public class TriggerBot {
 
         if (attackedThisJump) return;
 
-        // 6. Проверка дистанции
         if (mc.player.distanceToSqr(target) > REACH * REACH) return;
 
-        // 7. Логика пика прыжка
         double currentVelY = mc.player.getDeltaMovement().y;
         boolean isPeak = lastVelocityY > 0 && currentVelY <= 0;
 
@@ -105,12 +95,12 @@ public class TriggerBot {
 
         if (!peakReached || postPeakTicks < ATTACK_DELAY_TICKS) return;
 
-        // === ИСПРАВЛЕННЫЙ ПОРЯДОК ПАКЕТОВ ДЛЯ 26.3 ===
-        // 1. ATTACK (INTERACT)
+        // === ПОРЯДОК ПАКЕТОВ ===
+        // 1. ATTACK
         mc.gameMode.attack(mc.player, target);
 
-        // 2. ANIMATION (взмах) — SwingAnimation.DEFAULT
-        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+        // 2. ANIMATION (✅ ДОБАВЛЕН ТРЕТИЙ АРГУМЕНТ true)
+        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
 
         attackedThisJump = true;
         peakReached = false;
