@@ -802,10 +802,16 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (listeningModule != null) {
-            if (event.key() == InputConstants.KEY_ESCAPE) {
+            // В 26.3 ESC имеет scancode 41. Если нажали ESC, отменяем бинд.
+            if (event.scancode() == 41) {
                 listeningModule.boundKey = -1;
             } else {
-                listeningModule.boundKey = event.key();
+                // Конвертируем SDL scancode в GLFW keycode для KeyMapping
+                InputConstants.Key newKey = InputConstants.getKey(event.key(), event.scancode());
+                if (listeningModule.name.equals("TriggerBot")) {
+                    TemplateModClient.TRIGGER_BOT_KEY.setKey(newKey);
+                }
+                listeningModule.boundKey = newKey.getValue();
             }
             listeningModule = null;
             playGuiSound();
