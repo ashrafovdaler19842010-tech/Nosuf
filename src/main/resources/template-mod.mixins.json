@@ -5,7 +5,9 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [],
 	"client": [
-		"NoRenderMixin",
+		"FogRendererMixin",
+		"LightmapMixin",
+		"EntityRendererMixin",
 		"FullBrightMixin"
 	],
 	"injectors": {
