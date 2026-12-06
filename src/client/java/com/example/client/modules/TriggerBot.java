@@ -4,10 +4,8 @@ import com.example.client.FriendSyncManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.phys.EntityHitResult;
 
 import java.util.Random;
 
@@ -22,9 +20,9 @@ public class TriggerBot {
     public static boolean onlySword = false;
     public static boolean ignoreFriends = true;
     
-    // Настройки скорости (в миллисекундах)
-    public static int minDelay = 1787;
-    public static int maxDelay = 1989;
+    // Настройки скорости (в миллисекундах) от 0 до 5000
+    public static int minDelay = 0;
+    public static int maxDelay = 5000;
 
     // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ ===
     private static long lastAttackTime = 0;
@@ -82,11 +80,11 @@ public class TriggerBot {
     }
 
     private static void performAttack(Player target, boolean isInWater) {
-        // Делаем реальный удар (анимация + пакет)
+        // Делаем реальный удар (пакет атаки)
         mc.gameMode.attack(mc.player, target);
         
-        // Свайп рукой (виден всем)
-        mc.player.swing(InteractionHand.MAIN_HAND, true);
+        // Свайп рукой (виден всем) - ИСПРАВЛЕНО ПОД 26.3
+        mc.player.swing(InteractionHand.MAIN_HAND, Player.SwingAnimation.WHACK, true);
 
         // Обновляем тайминги
         lastAttackTime = System.currentTimeMillis();
