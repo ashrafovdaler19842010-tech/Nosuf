@@ -46,6 +46,11 @@ public class ClickGuiScreen extends Screen {
         MODULES.add(new VisualModule("TriggerBot", "Автоудар по цели под прицелом", Category.COMBAT, false));
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
+        
+        // Новые модули Render
+        MODULES.add(new VisualModule("NoRender", "Убирает туман, темноту и свечение", Category.RENDER, false));
+        MODULES.add(new VisualModule("FullBright", "Максимальная яркость (гамма)", Category.RENDER, false));
+        
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
         MODULES.add(new VisualModule("Watermark", "Отображает логотип клиента и FPS в углу", Category.HUD, true));
     }
@@ -361,17 +366,14 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
-                        // Новые настройки
                         if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { ConditionChecker.onlyCrits = !ConditionChecker.onlyCrits; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { ConditionChecker.onlySword = !ConditionChecker.onlySword; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { ConditionChecker.sprintReset = !ConditionChecker.sprintReset; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { ConditionChecker.waterAttack = !ConditionChecker.waterAttack; playGuiSound(); return true; }
                         
-                        // Ползунок Min Cooldown
                         if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { ConditionChecker.minCooldown--; if (ConditionChecker.minCooldown < 0) ConditionChecker.minCooldown = 0; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { ConditionChecker.minCooldown++; if (ConditionChecker.minCooldown > 100) ConditionChecker.minCooldown = 100; playGuiSound(); return true; }
                         
-                        // Ползунок Max Cooldown
                         if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; playGuiSound(); return true; }
                     }
@@ -575,7 +577,6 @@ public class ClickGuiScreen extends Screen {
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
                     if (mod.name.equals("TriggerBot")) {
-                        // Новый рендер
                         drawStyledText(g, "Only Crits: " + (ConditionChecker.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 5, ConditionChecker.onlyCrits ? accent : 0xFFA1A1AA);
                         drawStyledText(g, "Only Sword: " + (ConditionChecker.onlySword ? "ON" : "OFF"), cardX + 15, subY + 25, ConditionChecker.onlySword ? accent : 0xFFA1A1AA);
                         drawStyledText(g, "Sprint Reset: " + (ConditionChecker.sprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, ConditionChecker.sprintReset ? accent : 0xFFA1A1AA);
@@ -861,9 +862,10 @@ public class ClickGuiScreen extends Screen {
         if (outlineColorIndex == 0) return (0xCC << 24) | (getCurrentAccentColor() & 0x00FFFFFF);
         return OUTLINE_COLORS[outlineColorIndex].color;
     }
+
     @Override
     public void removed() {
         super.removed();
         ConfigManager.save(); // Сохраняем при выходе из GUI
+    }
 }
-}   
