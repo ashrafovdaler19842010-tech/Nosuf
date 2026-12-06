@@ -24,7 +24,6 @@ public class ClickGuiScreen extends Screen {
     private static float savedY = -1;
     private static float scale = 1.0f;
 
-    // 4 независимых цвета темы: 0=Основной фон, 1=Акцент/Текст, 2=Подфон карточек, 3=Обводка
     private static int mainBgColorIndex = 0;
     private static int accentColorIndex = 0;
     private static int cardBgColorIndex = 0;
@@ -40,14 +39,11 @@ public class ClickGuiScreen extends Screen {
 
     private static Category selectedCategory = Category.COMBAT;
     public static final List<VisualModule> MODULES = new ArrayList<>();
-    
-    // --- Переменная для бинда ---
+
     private static VisualModule listeningModule = null;
 
     static {
-        // --- Добавили TriggerBot сюда ---
         MODULES.add(new VisualModule("TriggerBot", "Автоматически бьет при наведении", Category.COMBAT, false));
-        
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
@@ -151,9 +147,7 @@ public class ClickGuiScreen extends Screen {
         this.guiY = savedY;
     }
 
-    private int getMainBgColor() {
-        return MAIN_BG_COLORS[mainBgColorIndex].color;
-    }
+    private int getMainBgColor() { return MAIN_BG_COLORS[mainBgColorIndex].color; }
 
     private int getSidebarBgColor() {
         int bg = getMainBgColor();
@@ -164,22 +158,12 @@ public class ClickGuiScreen extends Screen {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    private int getAccentColor() {
-        return ACCENT_COLORS[accentColorIndex].color;
-    }
-
-    private int getAccentSoftColor() {
-        return (0x33 << 24) | (getAccentColor() & 0x00FFFFFF);
-    }
-
-    private int getCardBgColor() {
-        return CARD_BG_COLORS[cardBgColorIndex].color;
-    }
+    private int getAccentColor() { return ACCENT_COLORS[accentColorIndex].color; }
+    private int getAccentSoftColor() { return (0x33 << 24) | (getAccentColor() & 0x00FFFFFF); }
+    private int getCardBgColor() { return CARD_BG_COLORS[cardBgColorIndex].color; }
 
     private int getOutlineColor() {
-        if (outlineColorIndex == 0) {
-            return (0xCC << 24) | (getAccentColor() & 0x00FFFFFF);
-        }
+        if (outlineColorIndex == 0) return (0xCC << 24) | (getAccentColor() & 0x00FFFFFF);
         return OUTLINE_COLORS[outlineColorIndex].color;
     }
 
@@ -188,9 +172,7 @@ public class ClickGuiScreen extends Screen {
         SoundPreset preset = SOUND_PRESETS[guiSoundIndex];
         Identifier soundId = Identifier.fromNamespaceAndPath("nosuf", preset.soundId);
         SoundEvent event = BuiltInRegistries.SOUND_EVENT.getValue(soundId);
-        if (event != null) {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, preset.pitch, 0.6f));
-        }
+        if (event != null) Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, preset.pitch, 0.6f));
     }
 
     private void clampPosition() {
@@ -236,23 +218,15 @@ public class ClickGuiScreen extends Screen {
     private void drawStyledText(GuiGraphicsExtractor g, String text, float x, float y, int color) {
         float prog = getFontSwitchProgress();
         FontPreset current = FONT_PRESETS[fontStyleIndex];
-
         if (prog >= 0.999f || prevFontStyleIndex == fontStyleIndex) {
             drawTextWithPreset(g, text, x, y, color, current);
             return;
         }
-
         FontPreset prev = FONT_PRESETS[prevFontStyleIndex];
         float slideOffset = 10f * fontAnimDir;
-
         float prevAlpha = 1f - prog;
-        if (prevAlpha > 0.04f) {
-            drawTextWithPreset(g, text, x - slideOffset * prog, y, withAlpha(color, prevAlpha), prev);
-        }
-
-        if (prog > 0.04f) {
-            drawTextWithPreset(g, text, x + slideOffset * (1f - prog), y, withAlpha(color, prog), current);
-        }
+        if (prevAlpha > 0.04f) drawTextWithPreset(g, text, x - slideOffset * prog, y, withAlpha(color, prevAlpha), prev);
+        if (prog > 0.04f) drawTextWithPreset(g, text, x + slideOffset * (1f - prog), y, withAlpha(color, prog), current);
     }
 
     private ColorOption[] getPaletteForSlot(int slot) {
@@ -303,9 +277,7 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
-            return super.mouseClicked(event, doubleClick);
-        }
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
 
         boolean mirrored = isMirrored();
         int sidebarX = mirrored ? (BASE_WIDTH - SIDEBAR_WIDTH) : 0;
@@ -337,9 +309,7 @@ public class ClickGuiScreen extends Screen {
                     playGuiSound();
                 }
                 return true;
-            } else {
-                openColorDropdown = -1;
-            }
+            } else openColorDropdown = -1;
         }
 
         int catY = 48;
@@ -355,9 +325,7 @@ public class ClickGuiScreen extends Screen {
                 }
                 return true;
             }
-            if (cat != Category.SETTINGS) {
-                catY += 28;
-            }
+            if (cat != Category.SETTINGS) catY += 28;
         }
 
         int topY = 10;
@@ -365,13 +333,8 @@ public class ClickGuiScreen extends Screen {
         int searchX = contentX + 10;
 
         if (selectedCategory != Category.SETTINGS) {
-            if (isInside(lx, ly, searchX, topY, searchW, 20)) {
-                searchFocused = true;
-                playGuiSound();
-                return true;
-            } else {
-                searchFocused = false;
-            }
+            if (isInside(lx, ly, searchX, topY, searchW, 20)) { searchFocused = true; playGuiSound(); return true; }
+            else searchFocused = false;
 
             int modY = 48;
             for (VisualModule mod : MODULES) {
@@ -383,72 +346,29 @@ public class ClickGuiScreen extends Screen {
                 int cardW = contentW - 20;
                 
                 if (isInside(lx, ly, cardX, modY, cardW, 38)) {
-                    if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) {
-                        listeningModule = mod;
-                        playGuiSound();
-                        return true;
-                    }
+                    if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) { listeningModule = mod; playGuiSound(); return true; }
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
                         if (mod.name.equals("TriggerBot")) TriggerBot.enabled = mod.enabled;
-                        playGuiSound();
-                        return true;
+                        playGuiSound(); return true;
                     }
                     mod.expanded = !mod.expanded;
-                    playGuiSound();
-                    return true;
+                    playGuiSound(); return true;
                 }
                 
                 modY += 44;
 
-                // --- НАСТРОЙКИ TRIGGERBOT ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
-                        // 1. Only Crits
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15)) { 
-                            TriggerBot.onlyCrits = !TriggerBot.onlyCrits; 
-                            playGuiSound(); return true; 
-                        }
-                        // 2. Fall One Hit
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { 
-                            TriggerBot.fallOneHit = !TriggerBot.fallOneHit; 
-                            playGuiSound(); return true; 
-                        }
-                        // 3. Only Sword
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { 
-                            TriggerBot.onlySword = !TriggerBot.onlySword; 
-                            playGuiSound(); return true; 
-                        }
-                        // 4. Ignore Friends
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
-                            TriggerBot.ignoreFriends = !TriggerBot.ignoreFriends; 
-                            playGuiSound(); return true; 
-                        }
-                        // 5. Min Delay (-50)
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15)) { 
-                            TriggerBot.minDelay -= 50; 
-                            if (TriggerBot.minDelay < 0) TriggerBot.minDelay = 0; 
-                            playGuiSound(); return true; 
-                        }
-                        // 5. Min Delay (+50)
-                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15)) { 
-                            TriggerBot.minDelay += 50; 
-                            if (TriggerBot.minDelay > TriggerBot.maxDelay) TriggerBot.minDelay = TriggerBot.maxDelay; 
-                            playGuiSound(); return true; 
-                        }
-                        // 6. Max Delay (-50)
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { 
-                            TriggerBot.maxDelay -= 50; 
-                            if (TriggerBot.maxDelay < TriggerBot.minDelay) TriggerBot.maxDelay = TriggerBot.minDelay; 
-                            playGuiSound(); return true; 
-                        }
-                        // 6. Max Delay (+50)
-                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { 
-                            TriggerBot.maxDelay += 50; 
-                            if (TriggerBot.maxDelay > 5000) TriggerBot.maxDelay = 5000; 
-                            playGuiSound(); return true; 
-                        }
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { TriggerBot.onlyCrits = !TriggerBot.onlyCrits; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { TriggerBot.fallOneHit = !TriggerBot.fallOneHit; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { TriggerBot.onlySword = !TriggerBot.onlySword; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { TriggerBot.ignoreFriends = !TriggerBot.ignoreFriends; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { TriggerBot.minDelay -= 50; if (TriggerBot.minDelay < 0) TriggerBot.minDelay = 0; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { TriggerBot.minDelay += 50; if (TriggerBot.minDelay > TriggerBot.maxDelay) TriggerBot.minDelay = TriggerBot.maxDelay; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { TriggerBot.maxDelay -= 50; if (TriggerBot.maxDelay < TriggerBot.minDelay) TriggerBot.maxDelay = TriggerBot.minDelay; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { TriggerBot.maxDelay += 50; if (TriggerBot.maxDelay > 5000) TriggerBot.maxDelay = 5000; playGuiSound(); return true; }
                     }
                     modY += 140; 
                 }
@@ -493,35 +413,26 @@ public class ClickGuiScreen extends Screen {
             int scaleY = 178;
             if (isInside(lx, ly, cardX + cardW - 76, scaleY + 6, 20, 17)) {
                 scale = Math.max(0.7f, Math.round((scale - 0.1f) * 10f) / 10f);
-                clampPosition();
-                guiX = savedX;
-                guiY = savedY;
-                playGuiSound();
-                return true;
+                clampPosition(); guiX = savedX; guiY = savedY;
+                playGuiSound(); return true;
             }
             if (isInside(lx, ly, cardX + cardW - 30, scaleY + 6, 20, 17)) {
                 scale = Math.min(1.5f, Math.round((scale + 0.1f) * 10f) / 10f);
-                clampPosition();
-                guiX = savedX;
-                guiY = savedY;
-                playGuiSound();
-                return true;
+                clampPosition(); guiX = savedX; guiY = savedY;
+                playGuiSound(); return true;
             }
 
             int soundY = 214;
             if (isInside(lx, ly, cardX + cardW - 46, soundY + 5, 36, 15)) {
                 guiSoundEnabled = !guiSoundEnabled;
-                playGuiSound();
-                return true;
+                playGuiSound(); return true;
             }
             int sBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < SOUND_PRESETS.length; i++) {
                 int sbx = cardX + 10 + i * (sBtnW + 4);
                 if (isInside(lx, ly, sbx, soundY + 25, sBtnW, 16)) {
-                    guiSoundIndex = i;
-                    guiSoundEnabled = true;
-                    playGuiSound();
-                    return true;
+                    guiSoundIndex = i; guiSoundEnabled = true;
+                    playGuiSound(); return true;
                 }
             }
         }
@@ -544,9 +455,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
-            this.dragging = false;
-        }
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) this.dragging = false;
         return super.mouseReleased(event);
     }
 
@@ -589,9 +498,7 @@ public class ClickGuiScreen extends Screen {
             boolean isSettings = (cat == Category.SETTINGS);
             int itemY = isSettings ? (BASE_HEIGHT - 32) : catY;
 
-            if (isSettings) {
-                g.fill(sidebarX + 10, itemY - 10, sidebarX + SIDEBAR_WIDTH - 10, itemY - 9, 0x1FFFFFFF);
-            }
+            if (isSettings) g.fill(sidebarX + 10, itemY - 10, sidebarX + SIDEBAR_WIDTH - 10, itemY - 9, 0x1FFFFFFF);
 
             boolean active = (cat == selectedCategory);
             boolean hovered = isInside(localMouseX, localMouseY, sidebarX + 8, itemY - 4, SIDEBAR_WIDTH - 16, 22);
@@ -607,9 +514,7 @@ public class ClickGuiScreen extends Screen {
             int textColor = active ? accent : (hovered ? 0xFFE4E4E7 : 0xFF9CA3AF);
             drawStyledText(g, cat.title, sidebarX + 18, itemY + 3, textColor);
 
-            if (!isSettings) {
-                catY += 28;
-            }
+            if (!isSettings) catY += 28;
         }
 
         int topY = 10;
@@ -618,9 +523,8 @@ public class ClickGuiScreen extends Screen {
 
         if (selectedCategory != Category.SETTINGS) {
             drawFastRoundedRect(g, searchX, topY, searchW, 20, 6, cardBg);
-            if (searchFocused) {
-                drawFullRoundedOutline(g, searchX, topY, searchW, 20, 6, outline);
-            }
+            if (searchFocused) drawFullRoundedOutline(g, searchX, topY, searchW, 20, 6, outline);
+
             String displaySearch = searchQuery.isEmpty() && !searchFocused ? "Search..." : searchQuery + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
             int searchTextColor = searchQuery.isEmpty() && !searchFocused ? 0xFF71717A : 0xFFFFFFFF;
             drawStyledText(g, displaySearch, searchX + 8, topY + 6, searchTextColor);
@@ -640,9 +544,7 @@ public class ClickGuiScreen extends Screen {
 
                 int cBg = mod.enabled ? brighten(cardBg, 10) : (modHovered ? brighten(cardBg, 5) : cardBg);
                 drawFastRoundedRect(g, cardX, modY, cardW, cardH, 7, cBg);
-                if (mod.enabled) {
-                    drawFullRoundedOutline(g, cardX, modY, cardW, cardH, 7, outline);
-                }
+                if (mod.enabled) drawFullRoundedOutline(g, cardX, modY, cardW, cardH, 7, outline);
 
                 drawFastRoundedRect(g, cardX + 10, modY + 13, 12, 12, 3, mod.enabled ? accent : 0xFF333333);
                 if (mod.enabled) g.fill(cardX + 13, modY + 16, cardX + 19, modY + 22, 0xFF000000);
@@ -663,7 +565,6 @@ public class ClickGuiScreen extends Screen {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
                     int subHeight = mod.name.equals("TriggerBot") ? 140 : 75;
-                    
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
@@ -720,9 +621,7 @@ public class ClickGuiScreen extends Screen {
                 boolean activeDrop = (openColorDropdown == slot);
 
                 drawFastRoundedRect(g, bx, by, colW, 18, 5, brighten(cardBg, 8));
-                if (activeDrop) {
-                    drawFullRoundedOutline(g, bx, by, colW, 18, 5, outline);
-                }
+                if (activeDrop) drawFullRoundedOutline(g, bx, by, colW, 18, 5, outline);
                 drawStyledText(g, slotLabels[slot], bx + 6, by + 5, 0xFFD4D4D8);
 
                 int sqX = bx + colW - 16;
@@ -777,9 +676,7 @@ public class ClickGuiScreen extends Screen {
                 for (int i = 0; i < palette.length; i++) {
                     int iy = dropY + 2 + i * itemH;
                     boolean itemHov = isInside(localMouseX, localMouseY, dropX + 2, iy, dropW - 4, itemH);
-                    if (itemHov) {
-                        drawFastRoundedRect(g, dropX + 2, iy, dropW - 4, itemH, 3, accentSoft);
-                    }
+                    if (itemHov) drawFastRoundedRect(g, dropX + 2, iy, dropW - 4, itemH, 3, accentSoft);
                     int dotColor = (i == 0 && openColorDropdown == 3) ? accent : (palette[i].color | 0xFF000000);
                     drawFastRoundedRect(g, dropX + 5, iy + 3, 8, 8, 2, dotColor);
                     drawStyledText(g, palette[i].name, dropX + 16, iy + 3, itemHov ? 0xFFFFFFFF : 0xFFD4D4D8);
@@ -802,12 +699,13 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (listeningModule != null) {
-            // В 26.3 ESC имеет scancode 41. Если нажали ESC, отменяем бинд.
-            if (event.scancode() == 41) {
+            // В 26.3 event.scancode() убран, пользуемся event.key().
+            // InputConstants.KEY_ESCAPE = 256 (совместимо и с SDL-бэкендом через MC-обёртку).
+            if (event.key() == InputConstants.KEY_ESCAPE) {
                 listeningModule.boundKey = -1;
             } else {
-                // Конвертируем SDL scancode в GLFW keycode для KeyMapping
-                InputConstants.Key newKey = InputConstants.getKey(event.key(), event.scancode());
+                // InputConstants.Type.KEYSYM переименован в KEYBOARD.
+                InputConstants.Key newKey = InputConstants.Type.KEYBOARD.getOrCreate(event.key());
                 if (listeningModule.name.equals("TriggerBot")) {
                     TemplateModClient.TRIGGER_BOT_KEY.setKey(newKey);
                 }
@@ -836,9 +734,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
+    public boolean isPauseScreen() { return false; }
 
     private boolean isInside(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
@@ -860,10 +756,7 @@ public class ClickGuiScreen extends Screen {
 
     private void drawFastRoundedRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w / 2, h / 2));
-        if (r <= 0) {
-            g.fill(x, y, x + w, y + h, color);
-            return;
-        }
+        if (r <= 0) { g.fill(x, y, x + w, y + h, color); return; }
         g.fill(x, y + r, x + w, y + h - r, color);
         for (int i = 0; i < r; i++) {
             float dy = r - i - 0.5f;
@@ -929,7 +822,6 @@ public class ClickGuiScreen extends Screen {
         public final String description;
         public final Category category;
         public boolean enabled;
-        
         public int boundKey = -1;
         public boolean expanded = false;
 
@@ -952,18 +844,11 @@ public class ClickGuiScreen extends Screen {
         return false;
     }
 
-    public static int getCurrentAccentColor() {
-        return ACCENT_COLORS[accentColorIndex].color;
-    }
-
-    public static int getCurrentCardBgColor() {
-        return CARD_BG_COLORS[cardBgColorIndex].color;
-    }
+    public static int getCurrentAccentColor() { return ACCENT_COLORS[accentColorIndex].color; }
+    public static int getCurrentCardBgColor() { return CARD_BG_COLORS[cardBgColorIndex].color; }
 
     public static int getCurrentOutlineColor() {
-        if (outlineColorIndex == 0) {
-            return (0xCC << 24) | (getCurrentAccentColor() & 0x00FFFFFF);
-        }
+        if (outlineColorIndex == 0) return (0xCC << 24) | (getCurrentAccentColor() & 0x00FFFFFF);
         return OUTLINE_COLORS[outlineColorIndex].color;
     }
 }
