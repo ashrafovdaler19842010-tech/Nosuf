@@ -25,11 +25,10 @@ public class KillAuraModule {
     public static boolean enabled = false;
     private static final Minecraft mc = Minecraft.getInstance();
 
-    // ================= НАСТРОЙКИ (Аналог ModeSetting/SliderSetting из исходника) =================
-    // Тип наводки: 0=Smooth, 1=Snap, 2=Legit, 3=FunTime, 4=FunTime Test, 5=FunTimeSmooth, 6=HolyWorld, 7=SpookyTime, 8=ReallyWorld, 9=Grim, 10=Grim 2, 11=Vulcan, 12=HvH, 13=FunSkyHvH
+    // ================= НАСТРОЙКИ (для GUI) =================
     public static int componentMode = 3; 
-    public static int headCenteringMode = 0; // 0=Грудь, 1=Шея, 2=Голова
-    public static int movementCorrectionMode = 0; // 0=Незаметная, 1=Сфокусированная
+    public static int headCenteringMode = 0; 
+    public static int movementCorrectionMode = 0; 
     
     public static float fov = 70f;
     public static float attackRange = 3.0f;
@@ -41,7 +40,7 @@ public class KillAuraModule {
     public static float fantimeVibeSmoothness = 0.5f;
     public static float fantimeVibeShakeIntensity = 0.5f;
     
-    public static int attackMode = 0; // 0=1.9, 1=1.8
+    public static int attackMode = 0; 
     public static float dynamicCps = 12f;
     
     public static boolean onlyCrits = true;
@@ -50,7 +49,7 @@ public class KillAuraModule {
     public static boolean autoJump = false;
     
     public static boolean useSprintReset = true;
-    public static int sprintResetType = 0; // 0=Обычный, 1=Легитный
+    public static int sprintResetType = 0; 
     
     public static boolean noRotationWhenAimed = false;
     public static boolean multipointEnabled = true;
@@ -89,14 +88,12 @@ public class KillAuraModule {
     private static long lastAttackTime = 0;
     private static long lastClickTime = 0;
 
-    // --- Для плавных мультипоинтов ---
     private static float multipointProgress = 0f;
     private static TargetPoint multipointBase = TargetPoint.HEAD;
     private static TargetPoint multipointNext = TargetPoint.TORSO;
     private static long multipointLastSwitch = 0;
     private static float multipointBaseOffset = 0f;
 
-    // --- Рандомизация кд для атак ---
     private static int spookAttackCounter = 0;
     private static boolean spookSwingLeft = true;
     private static long spookSwingTime = 0;
@@ -110,7 +107,7 @@ public class KillAuraModule {
     private static float lastYaw = 0.0f;
     private static float lastPitch = 0.0f;
 
-    // ================= ОСНОВНОЙ ЦИКЛ (UpdateEvent) =================
+    // ================= ОСНОВНОЙ ЦИКЛ =================
     public static void tick() {
         if (!enabled) {
             target = null;
@@ -130,7 +127,6 @@ public class KillAuraModule {
         updateAttack();
     }
 
-    // ================= ТАРГЕТИНГ =================
     private static void updateTarget() {
         target = findTarget(attackRange + preRange);
     }
@@ -138,7 +134,7 @@ public class KillAuraModule {
     private static LivingEntity findTarget(double range) {
         List<Player> targets = mc.level.players().stream()
                 .filter(p -> p != mc.player && p.isAlive())
-                .filter(p -> !FriendSyncManager.isFriend(p.getName().getString())) // Замена Friends.get().shouldAttack
+                .filter(p -> !FriendSyncManager.isFriend(p.getName().getString()))
                 .filter(p -> mc.player.distanceTo(p) <= range)
                 .sorted(Comparator.comparingDouble(p -> mc.player.distanceTo(p)))
                 .collect(Collectors.toList());
@@ -159,7 +155,6 @@ public class KillAuraModule {
                (!(mc.player.getMainHandItem().getItem() instanceof AxeItem || mc.player.getMainHandItem().getItem() instanceof SwordItem) && onlyWeapon);
     }
 
-    // ================= РОТАЦИИ (Полный порт) =================
     private static void updateRotation() {
         boolean canHitTarget = getStrictDistance(target) <= attackRange && shouldAttack();
         if (noRotationWhenAimed && canHitTarget) return;
@@ -185,8 +180,7 @@ public class KillAuraModule {
         float gcd = getGCD();
         float smoothSpeed = multipointEnabled ? randomLerp(0.15F, 0.25F) * multipointSmoothness : randomLerp(0.2F, 0.3F);
 
-        // Переключение режимов
-        if (componentMode == 3) { // FunTime
+        if (componentMode == 3) {
             float yawDelta = Mth.wrapDegrees(rawYaw - mc.player.getYRot());
             float pitchDelta = Mth.wrapDegrees(rawPitch + aimHeightOffset - mc.player.getXRot());
             float yawSpeed = Math.min(Math.max(Math.abs(yawDelta), 1.0f), 80.0f * 2.5f);
@@ -215,7 +209,7 @@ public class KillAuraModule {
             lerpPitch = pitch;
             applyRotationToBody(yaw, pitch);
             
-        } else if (componentMode == 9 || componentMode == 10) { // Grim
+        } else if (componentMode == 9 || componentMode == 10) {
             float yawDelta = Mth.wrapDegrees(rawYaw - mc.player.getYRot());
             float pitchDelta = Mth.wrapDegrees(rawPitch + aimHeightOffset - mc.player.getXRot());
             float clampedYaw = Math.min(Math.max(Math.abs(yawDelta), 1.0F), componentMode == 9 ? 80.0F : 80.0F);
@@ -235,7 +229,7 @@ public class KillAuraModule {
             lastPitch = clampedPitch;
             applyRotationToBody(yaw, pitch);
 
-        } else if (componentMode == 11) { // Vulcan
+        } else if (componentMode == 11) {
             float speed = new SecureRandom().nextBoolean() ? randomLerp(0.3F, 0.4F) : randomLerp(0.5F, 0.6F);
             float cos = (float) Math.cos(System.currentTimeMillis() / 100D);
             float sin = (float) Math.sin(System.currentTimeMillis() / 100D);
@@ -253,7 +247,7 @@ public class KillAuraModule {
             applyRotationToBody(mc.player.getYRot() + Mth.wrapDegrees(lerpYaw) - Mth.wrapDegrees(mc.player.getYRot()), 
                                 mc.player.getXRot() + Mth.wrapDegrees(lerpPitch) - Mth.wrapDegrees(mc.player.getXRot()));
 
-        } else if (componentMode == 7) { // SpookyTime
+        } else if (componentMode == 7) {
             long time = System.currentTimeMillis() % 15000;
             float randomShakeX = (float) (Math.sin(time / 2000.0) * 5.0);
             float randomShakeY = (float) (Math.cos(time / 1000.0) * 3.0);
@@ -273,7 +267,7 @@ public class KillAuraModule {
             lerpPitch = wrapLerp(smoothSpeed, lerpPitch, Mth.clamp(rawPitch + shakeY + aimHeightOffset + pitchOffset, -90F, 90F));
             applyRotationToBody(lerpYaw, lerpPitch);
 
-        } else if (componentMode == 2) { // Legit
+        } else if (componentMode == 2) {
             float targetYaw2 = rawYaw + ThreadLocalRandom.current().nextFloat(-0.4f, 0.4f);
             float targetPitch2 = Mth.clamp(rawPitch + pitchOffset + ThreadLocalRandom.current().nextFloat(-0.2f, 0.2f), -90F, 90F);
             long time = System.currentTimeMillis() % 1000;
@@ -281,19 +275,18 @@ public class KillAuraModule {
             applyRotationToBody(smoothRotation(mc.player.getYRot(), targetYaw2 + shake, lazinessH), 
                                 smoothRotation(mc.player.getXRot(), targetPitch2 + shake * 0.5f, lazinessV));
 
-        } else if (componentMode == 1) { // Snap
+        } else if (componentMode == 1) {
             lerpYaw = wrapLerp(smoothSpeed, lerpYaw, Mth.wrapDegrees(rawYaw));
             lerpPitch = wrapLerp(smoothSpeed, lerpPitch, Mth.clamp(rawPitch + aimHeightOffset + pitchOffset, -90F, 90F));
             applyRotationToBody(lerpYaw, lerpPitch);
             
-        } else { // По умолчанию (Smooth)
+        } else {
             lerpYaw = wrapLerp(smoothSpeed, lerpYaw, Mth.wrapDegrees(rawYaw));
             lerpPitch = wrapLerp(smoothSpeed, lerpPitch, Mth.clamp(rawPitch + aimHeightOffset + pitchOffset, -90F, 90F));
             applyRotationToBody(lerpYaw, lerpPitch);
         }
     }
 
-    // ================= МУЛЬТИПОИНТЫ =================
     private static void updateMultipoint() {
         if (!multipointEnabled) return;
         long now = System.currentTimeMillis();
@@ -340,18 +333,16 @@ public class KillAuraModule {
         };
     }
 
-    // ================= ЛОГИКА АТАКИ (Триггер-бот) =================
     private static void updateAttack() {
         if (shouldAttack() && rayTrace() && getStrictDistance(target) < attackRange) {
             wasSprinting = mc.player.isSprinting();
             
             if (useSprintReset && wasSprinting) {
-                // Проверяем физическое нажатие клавиш перед сбросом
                 boolean isPhysSprint = mc.options.keySprint.isDown();
                 boolean isPhysForward = mc.options.keyUp.isDown();
 
-                if (sprintResetType == 0) mc.player.setSprinting(false); // Обычный
-                else mc.player.setSprinting(false); // Легитный (упрощенно)
+                if (sprintResetType == 0) mc.player.setSprinting(false);
+                else mc.player.setSprinting(false);
                 
                 mc.options.keySprint.setDown(false);
                 mc.options.keyUp.setDown(false);
@@ -375,7 +366,7 @@ public class KillAuraModule {
         long currentTime = System.currentTimeMillis();
         if (attackMode == 0 && currentTime - lastAttackTime < 500) return;
 
-        if (componentMode == 7) { // SpookyTime
+        if (componentMode == 7) {
             spookAttackCounter++;
             if (spookAttackCounter >= 3) {
                 spookSwingActive = true; spookSwingTime = System.currentTimeMillis();
@@ -383,7 +374,6 @@ public class KillAuraModule {
             }
         }
 
-        // Принудительный доворот перед ударом
         if (multipointEnabled) {
             float recoilYaw = randomLerp(-10F, 10F) * multipointSmoothness;
             float recoilPitch = randomLerp(-5F, 5F) * multipointSmoothness;
@@ -393,7 +383,7 @@ public class KillAuraModule {
         }
 
         mc.gameMode.attack(mc.player, entity);
-        mc.player.swing(InteractionHand.MAIN_HAND, true); // В 26.3 атака сама свайпает, но для надежности дублируем
+        mc.player.swing(InteractionHand.MAIN_HAND, true);
         lastAttackTime = System.currentTimeMillis();
     }
 
@@ -420,7 +410,6 @@ public class KillAuraModule {
         return !(isDeBuffed || isInLiquid || isFlying || isClimbing || isCantJump);
     }
 
-    // ================= УТИЛИТЫ =================
     private static void applyRotationToBody(float yaw, float pitch) {
         mc.player.setYRot(yaw);
         mc.player.setXRot(Mth.clamp(pitch, -90f, 90f));
@@ -468,6 +457,19 @@ public class KillAuraModule {
         double f = sensitivity * 0.6 + 0.2;
         return (float) (f * f * f * 8.0 * 0.15);
     }
+
+    public static void toggleFreeLook() {
+        if (mc.player == null) return;
+        freeLookEnabled = !freeLookEnabled;
+        if (freeLookEnabled) {
+            freeLookYaw = mc.player.getYRot();
+            freeLookPitch = mc.player.getXRot();
+        }
+    }
+
+    public static boolean freeLookEnabled = false;
+    public static float freeLookYaw = 0.0f;
+    public static float freeLookPitch = 0.0f;
 
     public enum TargetPoint { HEAD, LEFT_ARM, RIGHT_ARM, TORSO, LEGS }
 }
