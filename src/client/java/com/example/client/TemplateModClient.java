@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.example.client.modules.TriggerBot;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -29,9 +30,14 @@ public class TemplateModClient implements ClientModInitializer {
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.gui.screen() != null) return;
+            if (client.player == null) return;
+
+            // Тик триггер бота
+            TriggerBot.update();
+
+            if (client.gui.screen() != null) return;
             
-            // Друзья
+            // Друзья (Средняя кнопка)
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
