@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.example.client.modules.TriggerBot;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -44,7 +45,9 @@ public class ClickGuiScreen extends Screen {
     private static VisualModule listeningModule = null;
 
     static {
-        // Килка удалена. Остались только визуальные и базовые модули.
+        // --- Добавили TriggerBot сюда ---
+        MODULES.add(new VisualModule("TriggerBot", "Автоматически бьет при наведении", Category.COMBAT, false));
+        
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
@@ -387,6 +390,7 @@ public class ClickGuiScreen extends Screen {
                     }
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
+                        if (mod.name.equals("TriggerBot")) TriggerBot.enabled = mod.enabled;
                         playGuiSound();
                         return true;
                     }
@@ -396,6 +400,57 @@ public class ClickGuiScreen extends Screen {
                 }
                 
                 modY += 44;
+
+                // --- НОВЫЕ НАСТРОЙКИ TRIGGERBOT ---
+                if (mod.expanded) {
+                    int subY = modY - 5;
+                    if (mod.name.equals("TriggerBot")) {
+                        // 1. Only Crits
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15)) { 
+                            TriggerBot.onlyCrits = !TriggerBot.onlyCrits; 
+                            playGuiSound(); return true; 
+                        }
+                        // 2. Fall One Hit
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { 
+                            TriggerBot.fallOneHit = !TriggerBot.fallOneHit; 
+                            playGuiSound(); return true; 
+                        }
+                        // 3. Only Sword
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { 
+                            TriggerBot.onlySword = !TriggerBot.onlySword; 
+                            playGuiSound(); return true; 
+                        }
+                        // 4. Ignore Friends
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
+                            TriggerBot.ignoreFriends = !TriggerBot.ignoreFriends; 
+                            playGuiSound(); return true; 
+                        }
+                        // 5. Min Delay (-50)
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15)) { 
+                            TriggerBot.minDelay -= 50; 
+                            if (TriggerBot.minDelay < 0) TriggerBot.minDelay = 0; 
+                            playGuiSound(); return true; 
+                        }
+                        // 5. Min Delay (+50)
+                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15)) { 
+                            TriggerBot.minDelay += 50; 
+                            if (TriggerBot.minDelay > TriggerBot.maxDelay) TriggerBot.minDelay = TriggerBot.maxDelay; 
+                            playGuiSound(); return true; 
+                        }
+                        // 6. Max Delay (-50)
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { 
+                            TriggerBot.maxDelay -= 50; 
+                            if (TriggerBot.maxDelay < TriggerBot.minDelay) TriggerBot.maxDelay = TriggerBot.minDelay; 
+                            playGuiSound(); return true; 
+                        }
+                        // 6. Max Delay (+50)
+                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { 
+                            TriggerBot.maxDelay += 50; 
+                            playGuiSound(); return true; 
+                        }
+                    }
+                    modY += 140; // Увеличили высоту под новые настройки
+                }
             }
         } else {
             int cardX = contentX + 10;
@@ -606,14 +661,21 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = 75; // Стандартная высота для пустой карточки
+                    int subHeight = mod.name.equals("TriggerBot") ? 140 : 75;
                     
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
-                    // Текст-заглушка для модулей, у которых пока нет настроек
-                    drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
-                    
+                    if (mod.name.equals("TriggerBot")) {
+                        drawStyledText(g, "Only Crits: " + (TriggerBot.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 5, TriggerBot.onlyCrits ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Fall One Hit: " + (TriggerBot.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBot.fallOneHit ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Only Sword: " + (TriggerBot.onlySword ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBot.onlySword ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Ignore Friends: " + (TriggerBot.ignoreFriends ? "ON" : "OFF"), cardX + 15, subY + 65, TriggerBot.ignoreFriends ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Min Delay: " + TriggerBot.minDelay + "ms", cardX + 15, subY + 85, 0xFFFFFFFF);
+                        drawStyledText(g, "Max Delay: " + TriggerBot.maxDelay + "ms", cardX + 15, subY + 105, 0xFFFFFFFF);
+                    } else {
+                        drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
+                    }
                     modY += subHeight;
                 }
             }
