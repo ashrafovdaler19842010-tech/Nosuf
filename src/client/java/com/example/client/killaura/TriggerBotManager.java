@@ -1,9 +1,10 @@
 package com.example.client.killaura;
 
+import com.example.client.killaura.utils.FreeLookManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
-
+import net.minecraft.world.phys.EntityHitResult;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class TriggerBotManager {
@@ -14,7 +15,7 @@ public class TriggerBotManager {
     public static boolean fallOneHit = false; 
     public static boolean onlyCrits = true;
     public static float attackRange = 3.0f;
-    public static boolean freeLookSetting = true; // Настройка для GUI
+    public static boolean freeLookSetting = true;
 
     private static boolean hasHitThisFall = false;
 
@@ -25,28 +26,43 @@ public class TriggerBotManager {
             return;
         }
 
-        // Строго 3 блока
+        // 1. Проверка: не открыт ли экран и не используется ли предмет (античит палит атаку в инвентаре)
+        if (mc.gui.screen() != null || mc.player.isUsingItem()) return;
+
+        // 2. Строгая проверка дистанции (не дальше 3 блоков)
         if (mc.player.distanceTo(target) > attackRange) return;
-        
-        // Кулдаун атаки
+
+        // 3. Проверка кулдауна атаки (как в Meteorist, чтобы не было Packet Abuse)
         if (mc.player.getAttackStrengthScale(1.5F) < 0.93F) return;
 
-        // Только криты
+        // 4. Проверка рейкаста: бьем ТОЛЬКО если прицел реально пересекает хитбокс цели
+        // Если нет прямого попадания, античит может расценить это как Reach/KillAura
+        boolean isLookingAtTarget = mc.crosshairPickEntity == target;
+        if (!isLookingAtTarget) {
+            // Опционально: здесь можно сделать плавный доворот, если цель чуть в стороне
+            return;
+        }
+
+        // 5. Только криты
         if (onlyCrits) {
             boolean canCrit = mc.player.fallDistance > 0 && !mc.player.onGround() && !mc.player.onClimbable() && !mc.player.isInWater();
             if (!canCrit) return;
         }
 
-        // Fall One Hit
+        // 6. Fall One Hit (Один удар за прыжок)
         if (fallOneHit) {
-            if (!mc.player.onGround()) {
-                if (hasHitThisFall) return; 
+            if (mc.player.onGround()) {
+                hasHitThisFall = false;
             } else {
-                hasHitThisFall = false; 
+                if (hasHitThisFall) return;
             }
         }
 
-        // Сброс спринта (Исправленный)
+        // 7. САМА АТАКА (Сначала отправляем пакет атаки, чтобы не нарушать Action Interact Order)
+        mc.gameMode.attack(mc.player, target);
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
+
+        // 8. СБРОС СПРИНТА (Только ПОСЛЕ пакета атаки, чтобы античит видел правильный порядок)
         if (useSprintReset && mc.player.isSprinting()) {
             boolean wasSprint = mc.options.keySprint.isDown();
             boolean wasForward = mc.options.keyUp.isDown();
@@ -55,7 +71,7 @@ public class TriggerBotManager {
             mc.options.keySprint.setDown(false);
             mc.options.keyUp.setDown(false);
 
-            try { Thread.sleep(ThreadLocalRandom.current().nextInt(5, 20)); } catch (InterruptedException ignored) {}
+            try { Thread.sleep(ThreadLocalRandom.current().nextInt(5, 15)); } catch (InterruptedException ignored) {}
 
             if (wasSprint) {
                 mc.player.setSprinting(true);
@@ -63,10 +79,6 @@ public class TriggerBotManager {
             }
             if (wasForward) mc.options.keyUp.setDown(true);
         }
-
-        // РЕАЛЬНЫЙ КЛИК (Логика из Meteorist)
-        mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
 
         if (fallOneHit && !mc.player.onGround()) {
             hasHitThisFall = true;
