@@ -401,7 +401,7 @@ public class ClickGuiScreen extends Screen {
                 
                 modY += 44;
 
-                // --- НОВЫЕ НАСТРОЙКИ TRIGGERBOT ---
+                // --- НАСТРОЙКИ TRIGGERBOT ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
@@ -446,10 +446,11 @@ public class ClickGuiScreen extends Screen {
                         // 6. Max Delay (+50)
                         if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { 
                             TriggerBot.maxDelay += 50; 
+                            if (TriggerBot.maxDelay > 5000) TriggerBot.maxDelay = 5000; 
                             playGuiSound(); return true; 
                         }
                     }
-                    modY += 140; // Увеличили высоту под новые настройки
+                    modY += 140; 
                 }
             }
         } else {
