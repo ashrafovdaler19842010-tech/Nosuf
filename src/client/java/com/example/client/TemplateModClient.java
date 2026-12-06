@@ -30,6 +30,9 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // Загружаем сохранения при старте игры
+        ConfigManager.load();
+
         String[] nosufSounds = {"gui_soft_click", "gui_pop", "gui_bubble", "gui_switch", "gui_glass"};
         for (String s : nosufSounds) {
             Identifier id = Identifier.fromNamespaceAndPath("nosuf", s);
@@ -61,7 +64,7 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
-            // === НОВАЯ ЛОГИКА ТРИГГЕР-БОТА ===
+            // === ЛОГИКА ТРИГГЕР-БОТА ===
             // Если все условия совпали, имитируем нажатие ЛКМ
             if (ConditionChecker.isReadyToAttack()) {
                 ClickSimulator.simulateLeftClick();
@@ -94,7 +97,7 @@ public class TemplateModClient implements ClientModInitializer {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
                 client.execute(() -> client.gui.setScreen(new ClickGuiScreen()));
-                return false;
+                return false; // Отменяем отправку сообщения в чат (никто не узнает)
             }
             return true;
         });
