@@ -6,13 +6,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.SwingAnimation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation; // ✅ Новый пакет
 
 public class TriggerBot {
     private static final Minecraft mc = Minecraft.getInstance();
@@ -67,7 +67,7 @@ public class TriggerBot {
 
         // 4. Бить сквозь щит
         if (throughShield && mc.player.isUsingItem() && mc.player.getUseItem().is(Items.SHIELD)) {
-            mc.gameMode.stopUsingItem(mc.player);
+            mc.gameMode.releaseUsingItem(mc.player); // ✅ stopUsingItem -> releaseUsingItem
         }
 
         // 5. Только криты
@@ -109,8 +109,8 @@ public class TriggerBot {
         // 1. ATTACK (INTERACT)
         mc.gameMode.attack(mc.player, target);
 
-        // 2. ANIMATION (взмах) — ПРАВИЛЬНЫЙ ВЫЗОВ ДЛЯ 26.3
-        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.WHACK);
+        // 2. ANIMATION (взмах) — SwingAnimation.DEFAULT
+        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
 
         attackedThisJump = true;
         peakReached = false;
