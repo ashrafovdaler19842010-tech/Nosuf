@@ -2,113 +2,86 @@ package com.example.client.modules;
 
 import com.example.client.FriendSyncManager;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Items;
 
 public class ConditionChecker {
     private static final Minecraft mc = Minecraft.getInstance();
 
+    // === НАСТРОЙКИ ===
     public static boolean enabled = false;
     public static boolean onlyCrits = true;
-    public static boolean attackWhileEating = false;
-    public static boolean throughShield = true;
+    public static boolean onlySword = true;
+    public static boolean sprintReset = true;
+    public static boolean waterAttack = true;
     public static boolean ignoreFriends = true;
-    public static boolean targetPlayers = true;
-    public static boolean targetMobs = true;
-    public static boolean targetMonsters = true;
-    public static boolean targetVillagers = true;
 
-    private static boolean attackedThisJump = false;
-    private static double lastVelocityY = 0;
-    private static boolean peakReached = false;
-    private static int postPeakTicks = 0;
-    private static final int ATTACK_DELAY_TICKS = 2;
-    private static final double REACH = 3.0;
+    public static int minCooldown = 78;
+    public static int maxCooldown = 85;
+
+    // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ ===
+    private static long lastWaterAttack = 0;
+    private static int sprintResetTicks = 0;
+    private static boolean shouldRestoreSprint = false;
 
     public static boolean isReadyToAttack() {
         if (!enabled) return false;
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return false;
+        if (mc.player == null || mc.level == null) return false;
         if (mc.gui.screen() != null) return false;
 
-        if (mc.player.onGround()) {
-            attackedThisJump = false;
-            lastVelocityY = 0;
-            peakReached = false;
-            postPeakTicks = 0;
-        }
-
-        LivingEntity target = null;
-        Entity crosshair = mc.crosshairPickEntity;
-        if (crosshair instanceof LivingEntity living && isValidTarget(living)) {
-            target = living;
-        }
-        if (target == null) return false;
-
-        if (!attackWhileEating && mc.player.isUsingItem() && !mc.player.getUseItem().is(Items.SHIELD)) {
-            return false;
-        }
-
-        if (mc.player.getAttackStrengthScale(0.5F) < 0.9F) return false;
-
-        if (throughShield && mc.player.isUsingItem() && mc.player.getUseItem().is(Items.SHIELD)) {
-            mc.gameMode.releaseUsingItem(mc.player);
-        }
-
-        if (onlyCrits) {
-            boolean canCrit = !mc.player.onGround() && !mc.player.isInWater() && !mc.player.onClimbable();
-            if (!canCrit) {
-                lastVelocityY = 0;
-                peakReached = false;
-                postPeakTicks = 0;
-                return false;
+        // --- ЛОГИКА СБРОСА СПРИНТА ---
+        if (sprintResetTicks > 0) {
+            sprintResetTicks--;
+            if (sprintResetTicks == 0) {
+                // Возвращаем W на место, если мы его сами отпустили
+                if (shouldRestoreSprint) {
+                    mc.options.keyUp.setDown(true);
+                    shouldRestoreSprint = false;
+                }
+                return true; // Время пришло - бьем!
             }
+            return false; // Ждем тики
         }
 
-        if (attackedThisJump) return false;
-        if (mc.player.distanceToSqr(target) > REACH * REACH) return false;
+        // 1. Поиск цели
+        Entity crosshair = mc.crosshairPickEntity;
+        if (!(crosshair instanceof Player target)) return false;
+        if (target == mc.player) return false;
+        if (ignoreFriends && FriendSyncManager.isFriend(target.getName().getString())) return false;
+        if (mc.player.distanceTo(target) > 3.0F) return false;
 
-        double currentVelY = mc.player.getDeltaMovement().y;
-        boolean isPeak = lastVelocityY > 0 && currentVelY <= 0;
-
-        if (isPeak) {
-            peakReached = true;
-            postPeakTicks = 0;
+        // --- ЛОГИКА ДЛЯ ВОДЫ (750 мс) ---
+        if (mc.player.isInWater() || mc.player.isInLava()) {
+            if (!waterAttack) return false;
+            if (System.currentTimeMillis() - lastWaterAttack >= 750) {
+                lastWaterAttack = System.currentTimeMillis();
+                return true;
+            }
+            return false;
         }
-        if (peakReached) {
-            postPeakTicks++;
+
+        // 2. Только меч
+        if (onlySword && !mc.player.getMainHandItem().is(ItemTags.SWORDS)) return false;
+
+        // 3. Только криты (падаем)
+        if (onlyCrits) {
+            if (mc.player.onGround() || mc.player.getDeltaMovement().y >= 0) return false;
         }
-        lastVelocityY = currentVelY;
 
-        if (!peakReached || postPeakTicks < ATTACK_DELAY_TICKS) return false;
+        // 4. Проверка индикатора атаки (Кулдаун)
+        float cooldown = mc.player.getAttackStrengthScale(0.5F) * 100f;
+        if (cooldown < minCooldown || cooldown > maxCooldown) return false;
 
-        attackedThisJump = true;
-        peakReached = false;
-        postPeakTicks = 0;
+        // --- ВЫПОЛНЕНИЕ СБРОСА СПРИНТА ПЕРЕД УДАРОМ ---
+        if (sprintReset && mc.player.isSprinting()) {
+            mc.options.keyUp.setDown(false); // Отпускаем W
+            shouldRestoreSprint = true;
+            sprintResetTicks = 2; // Ждем 2 тика (100 мс)
+            return false; // Удар произойдет в следующем тике, когда sprintResetTicks дойдет до 0
+        }
+
         return true;
-    }
-
-    private static boolean isValidTarget(LivingEntity entity) {
-        if (entity == null || entity.isDeadOrDying() || !entity.isAlive() || entity == mc.player) return false;
-        if (entity instanceof ArmorStand) return false;
-
-        if (entity instanceof Player) {
-            if (!targetPlayers) return false;
-            if (ignoreFriends && FriendSyncManager.isFriend(entity.getName().getString())) return false;
-        } else if (entity instanceof Villager && !targetVillagers) {
-            return false;
-        } else if (entity instanceof Monster && !targetMonsters) {
-            return false;
-        } else if (entity instanceof Animal && !targetMobs) {
-            return false;
-        }
-
-        return !entity.hasEffect(MobEffects.INVISIBILITY) || mc.player.hasLineOfSight(entity);
     }
 }
