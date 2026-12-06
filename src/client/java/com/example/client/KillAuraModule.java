@@ -9,15 +9,10 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.Mth;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.AxeItem;
-import net.minecraft.world.level.material.FluidTags;
 
 import java.security.SecureRandom;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -25,7 +20,7 @@ public class KillAuraModule {
     public static boolean enabled = false;
     private static final Minecraft mc = Minecraft.getInstance();
 
-    // ================= НАСТРОЙКИ (для GUI) =================
+    // ================= НАСТРОЙКИ =================
     public static int componentMode = 3; 
     public static int headCenteringMode = 0; 
     public static int movementCorrectionMode = 0; 
@@ -61,7 +56,7 @@ public class KillAuraModule {
     public static boolean disableOnDeath = false;
     public static boolean movementCorrectionCheck = true;
 
-    // ================= ВНУТРЕННИЕ ПЕРЕМЕННЫЕ =================
+    // ================= ВНУТРЕННИЕ =================
     private static LivingEntity target = null;
     private static int recentHitTime = 0;
     private static final int imminentHitTime = 1;
@@ -151,8 +146,9 @@ public class KillAuraModule {
     }
 
     private static boolean checkReturn() {
-        return (mc.player.isUsingItem() && notAttackWhenEat) ||
-               (!(mc.player.getMainHandItem().getItem() instanceof AxeItem || mc.player.getMainHandItem().getItem() instanceof SwordItem) && onlyWeapon);
+        // В 26.3 SwordItem и AxeItem удалены, используем теги
+        boolean isWeapon = mc.player.getMainHandItem().is(ItemTags.SWORDS) || mc.player.getMainHandItem().is(ItemTags.AXES);
+        return (mc.player.isUsingItem() && notAttackWhenEat) || (!isWeapon && onlyWeapon);
     }
 
     private static void updateRotation() {
@@ -180,7 +176,7 @@ public class KillAuraModule {
         float gcd = getGCD();
         float smoothSpeed = multipointEnabled ? randomLerp(0.15F, 0.25F) * multipointSmoothness : randomLerp(0.2F, 0.3F);
 
-        if (componentMode == 3) {
+        if (componentMode == 3) { // FunTime
             float yawDelta = Mth.wrapDegrees(rawYaw - mc.player.getYRot());
             float pitchDelta = Mth.wrapDegrees(rawPitch + aimHeightOffset - mc.player.getXRot());
             float yawSpeed = Math.min(Math.max(Math.abs(yawDelta), 1.0f), 80.0f * 2.5f);
@@ -209,7 +205,7 @@ public class KillAuraModule {
             lerpPitch = pitch;
             applyRotationToBody(yaw, pitch);
             
-        } else if (componentMode == 9 || componentMode == 10) {
+        } else if (componentMode == 9 || componentMode == 10) { // Grim
             float yawDelta = Mth.wrapDegrees(rawYaw - mc.player.getYRot());
             float pitchDelta = Mth.wrapDegrees(rawPitch + aimHeightOffset - mc.player.getXRot());
             float clampedYaw = Math.min(Math.max(Math.abs(yawDelta), 1.0F), componentMode == 9 ? 80.0F : 80.0F);
@@ -229,7 +225,7 @@ public class KillAuraModule {
             lastPitch = clampedPitch;
             applyRotationToBody(yaw, pitch);
 
-        } else if (componentMode == 11) {
+        } else if (componentMode == 11) { // Vulcan
             float speed = new SecureRandom().nextBoolean() ? randomLerp(0.3F, 0.4F) : randomLerp(0.5F, 0.6F);
             float cos = (float) Math.cos(System.currentTimeMillis() / 100D);
             float sin = (float) Math.sin(System.currentTimeMillis() / 100D);
@@ -247,7 +243,7 @@ public class KillAuraModule {
             applyRotationToBody(mc.player.getYRot() + Mth.wrapDegrees(lerpYaw) - Mth.wrapDegrees(mc.player.getYRot()), 
                                 mc.player.getXRot() + Mth.wrapDegrees(lerpPitch) - Mth.wrapDegrees(mc.player.getXRot()));
 
-        } else if (componentMode == 7) {
+        } else if (componentMode == 7) { // SpookyTime
             long time = System.currentTimeMillis() % 15000;
             float randomShakeX = (float) (Math.sin(time / 2000.0) * 5.0);
             float randomShakeY = (float) (Math.cos(time / 1000.0) * 3.0);
@@ -267,7 +263,7 @@ public class KillAuraModule {
             lerpPitch = wrapLerp(smoothSpeed, lerpPitch, Mth.clamp(rawPitch + shakeY + aimHeightOffset + pitchOffset, -90F, 90F));
             applyRotationToBody(lerpYaw, lerpPitch);
 
-        } else if (componentMode == 2) {
+        } else if (componentMode == 2) { // Legit
             float targetYaw2 = rawYaw + ThreadLocalRandom.current().nextFloat(-0.4f, 0.4f);
             float targetPitch2 = Mth.clamp(rawPitch + pitchOffset + ThreadLocalRandom.current().nextFloat(-0.2f, 0.2f), -90F, 90F);
             long time = System.currentTimeMillis() % 1000;
@@ -275,12 +271,12 @@ public class KillAuraModule {
             applyRotationToBody(smoothRotation(mc.player.getYRot(), targetYaw2 + shake, lazinessH), 
                                 smoothRotation(mc.player.getXRot(), targetPitch2 + shake * 0.5f, lazinessV));
 
-        } else if (componentMode == 1) {
+        } else if (componentMode == 1) { // Snap
             lerpYaw = wrapLerp(smoothSpeed, lerpYaw, Mth.wrapDegrees(rawYaw));
             lerpPitch = wrapLerp(smoothSpeed, lerpPitch, Mth.clamp(rawPitch + aimHeightOffset + pitchOffset, -90F, 90F));
             applyRotationToBody(lerpYaw, lerpPitch);
             
-        } else {
+        } else { // Smooth (по умолчанию)
             lerpYaw = wrapLerp(smoothSpeed, lerpYaw, Mth.wrapDegrees(rawYaw));
             lerpPitch = wrapLerp(smoothSpeed, lerpPitch, Mth.clamp(rawPitch + aimHeightOffset + pitchOffset, -90F, 90F));
             applyRotationToBody(lerpYaw, lerpPitch);
@@ -366,7 +362,7 @@ public class KillAuraModule {
         long currentTime = System.currentTimeMillis();
         if (attackMode == 0 && currentTime - lastAttackTime < 500) return;
 
-        if (componentMode == 7) {
+        if (componentMode == 7) { // SpookyTime
             spookAttackCounter++;
             if (spookAttackCounter >= 3) {
                 spookSwingActive = true; spookSwingTime = System.currentTimeMillis();
@@ -382,8 +378,9 @@ public class KillAuraModule {
             applyRotationToBody(target);
         }
 
+        // Атака (сама делает взмах и отправляет пакет)
         mc.gameMode.attack(mc.player, entity);
-        mc.player.swing(InteractionHand.MAIN_HAND, true);
+        
         lastAttackTime = System.currentTimeMillis();
     }
 
