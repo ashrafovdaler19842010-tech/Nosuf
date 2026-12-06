@@ -11,7 +11,6 @@ import java.util.stream.Collectors;
 public class TargetManager {
     private static final Minecraft mc = Minecraft.getInstance();
     public static LivingEntity target = null;
-
     public static float aimRange = 6.0f;
 
     public static void update() {
