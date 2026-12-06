@@ -20,7 +20,6 @@ public class TriggerBot {
     public static boolean onlySword = false;
     public static boolean ignoreFriends = true;
     
-    // Настройки скорости (в миллисекундах) от 0 до 5000
     public static int minDelay = 0;
     public static int maxDelay = 5000;
 
@@ -35,7 +34,6 @@ public class TriggerBot {
         if (mc.player == null || mc.level == null || mc.player.isDeadOrDying() || mc.gui.screen() != null) return;
 
         // 1. Проверка на цель (смотрим ли мы на игрока)
-        // Используем crosshairPickEntity, так как это ванильный рейкаст
         if (!(mc.crosshairPickEntity instanceof Player target)) return;
         if (target == mc.player) return;
 
@@ -61,17 +59,15 @@ public class TriggerBot {
                     && !mc.player.hasEffect(MobEffects.BLINDNESS) && mc.player.getVehicle() == null;
             
             if (!isCritical) {
-                // Сбрасываем флаг, если мы не в крите (например, на земле)
-                hasHitThisFall = false;
+                hasHitThisFall = false; // Сбрасываем флаг, если не крит
                 return;
             }
         }
 
         // 8. Логика Fall One Hit (Один удар за прыжок)
         if (fallOneHit && !isInWater) {
-            // Сбрасываем флаг, если мы на земле или падение остановилось
             if (mc.player.onGround() || mc.player.fallDistance <= 0.1F) {
-                hasHitThisFall = false;
+                hasHitThisFall = false; // Сброс, если приземлились или перестали падать
             } else if (hasHitThisFall) {
                 return; // Уже били в этом полете
             }
@@ -81,18 +77,18 @@ public class TriggerBot {
         long now = System.currentTimeMillis();
         if (now - lastAttackTime < currentDelay) return;
 
-        // === ВЫПОЛНЕНИЕ УДАРА ===
+        // === ВЫПОЛНЕНИЕ УДАРА (ПРАВИЛЬНЫЙ ПОРЯДОК ПАКЕТОВ) ===
         
-        // ВАЖНО: Сначала отправляем анимацию (swing), потом пакет атаки (attack).
-        // Это нужно для обхода античитов, которые проверяют наличие взмаха перед ударом.
-        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
+        // 1. Сначала отправляем пакет атаки (INTERACT)
         mc.gameMode.attack(mc.player, target);
+        
+        // 2. Затем отправляем пакет анимации (ANIMATION)
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
 
         // Обновляем тайминги
         lastAttackTime = System.currentTimeMillis();
         currentDelay = random.nextInt(maxDelay - minDelay + 1) + minDelay;
 
-        // Если в воде — мы не бьем критами, но если FallOneHit включен, сбрасываем флаг
         if (!isInWater && fallOneHit && !mc.player.onGround()) {
             hasHitThisFall = true;
         }
