@@ -424,14 +424,14 @@ public class ClickGuiScreen extends Screen {
                             KillAuraModule.multipointEnabled = !KillAuraModule.multipointEnabled; 
                             playGuiSound(); return true; 
                         }
-                        // 5. Attack Range
+                        // 5. Attack Range (Жестко 3.0)
                         if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { 
-                            KillAuraModule.attackRange = (KillAuraModule.attackRange >= 6.0f) ? 3.0f : KillAuraModule.attackRange + 0.5f; 
+                            KillAuraModule.attackRange = 3.0f; // Блокируем на 3 блоках
                             playGuiSound(); return true; 
                         }
-                        // 6. Aim Range
+                        // 6. Aim Range (2.0 - 6.0)
                         if (isInside(lx, ly, cardX + 10, subY + 105, 200, 15)) { 
-                            KillAuraModule.preRange = (KillAuraModule.preRange >= 3.0f) ? 0.0f : KillAuraModule.preRange + 0.5f; 
+                            KillAuraModule.preRange = (KillAuraModule.preRange >= 6.0f) ? 2.0f : KillAuraModule.preRange + 0.5f; 
                             playGuiSound(); return true; 
                         }
                     }
