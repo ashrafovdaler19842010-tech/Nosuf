@@ -14,7 +14,7 @@ public class MultipointManager {
 
     public static Vec3 getAimPoint(Entity target) {
         if (!enabled) {
-            // Если выключено, целимся строго в центр хитбокса (чтобы не смотреть в пол)
+            // Строго центр хитбокса
             return target.getBoundingBox().getCenter();
         }
 
@@ -30,11 +30,11 @@ public class MultipointManager {
         Vec3 base = target.position();
         float height = target.getBbHeight();
         
-        // Точки: Голова, Нагрудник, Ноги (но не ниже колен)
+        // Голова, Нагрудник, Ноги (не ниже колен, чтобы не смотреть в пол)
         double yOffset = switch (currentPoint) {
             case 0 -> height * 0.85; // Голова
             case 1 -> height * 0.55; // Нагрудник
-            default -> height * 0.35; // Ноги (не пол)
+            default -> height * 0.35; // Ноги
         };
         
         base = base.add(0, yOffset, 0);
