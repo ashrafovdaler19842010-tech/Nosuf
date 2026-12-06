@@ -36,15 +36,32 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
-            if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
-                KillAuraModule.toggleFreeLook();
+            // 1. Принудительно выключаем Free Look, если KillAura выключена
+            if (!KillAuraModule.enabled) {
+                KillAuraModule.freeLookEnabled = false;
             }
-            wasFreeLookKeyDown = isFreeLookKeyDown;
 
+            // 2. Логика Free Look (только если открыт мир и включена аура)
+            if (client.screen == null && KillAuraModule.enabled) {
+                boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
+                if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
+                    KillAuraModule.toggleFreeLook();
+                }
+                wasFreeLookKeyDown = isFreeLookKeyDown;
+            } else {
+                // Если открыли меню (или аура выключена), принудительно выключаем Free Look
+                if (KillAuraModule.freeLookEnabled) {
+                    KillAuraModule.freeLookEnabled = false;
+                }
+                wasFreeLookKeyDown = false;
+            }
+
+            // 3. Тик самой KillAura (работает даже в меню)
             KillAuraModule.tick();
 
-            if (client.gui.screen() != null) return; 
+            // 4. Бинды и друзья (только когда GUI закрыт)
+            if (client.screen != null) return;
+
             for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                 if (mod.boundKey != -1) {
                     boolean isDown = InputConstants.isKeyDown(mod.boundKey);
@@ -80,7 +97,10 @@ public class TemplateModClient implements ClientModInitializer {
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
-                client.execute(() -> client.gui.setScreen(new ClickGuiScreen()));
+                client.execute(() -> {
+                    KillAuraModule.freeLookEnabled = false; // Выключаем перед открытием
+                    client.gui.setScreen(new ClickGuiScreen());
+                });
                 return false;
             }
             return true;
