@@ -42,7 +42,7 @@ public class TemplateModClient implements ClientModInitializer {
             }
 
             // 2. Логика Free Look (только если открыт мир и включена аура)
-            if (client.screen == null && KillAuraModule.enabled) {
+            if (client.gui.screen() == null && KillAuraModule.enabled) {
                 boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
                 if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
                     KillAuraModule.toggleFreeLook();
@@ -60,7 +60,7 @@ public class TemplateModClient implements ClientModInitializer {
             KillAuraModule.tick();
 
             // 4. Бинды и друзья (только когда GUI закрыт)
-            if (client.screen != null) return;
+            if (client.gui.screen() != null) return;
 
             for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                 if (mod.boundKey != -1) {
