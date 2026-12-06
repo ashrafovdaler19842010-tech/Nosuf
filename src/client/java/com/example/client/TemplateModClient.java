@@ -36,10 +36,9 @@ public class TemplateModClient implements ClientModInitializer {
         }
 
         // Передаём объект NOSUF_CATEGORY вместо строки.
-        // InputConstants.Type.KEYSYM переименован в KEYBOARD.
         TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.nosuf.triggerbot",
-            InputConstants.Type.KEYBOARD,
+            InputConstants.Type.KEYBOARD, // KEYSYM переименован в KEYBOARD
             InputConstants.UNKNOWN.getValue(),
             NOSUF_CATEGORY
         ));
@@ -49,7 +48,9 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            if (TRIGGER_BOT_KEY.consumeClick()) {
+            // ✅ ИСПРАВЛЕНО: используем while вместо if.
+            // Это гарантирует, что ни одно нажатие не будет пропущено.
+            while (TRIGGER_BOT_KEY.consumeClick()) {
                 TriggerBot.enabled = !TriggerBot.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                     if (mod.name.equals("TriggerBot")) {
@@ -60,10 +61,10 @@ public class TemplateModClient implements ClientModInitializer {
 
             TriggerBot.update();
 
+            // Если открыт GUI, не обрабатываем клики мыши по миру
             if (client.gui.screen() != null) return;
 
             // ✅ В 26.3 isKeyDown принимает только int (без Window).
-            // MOUSE_BUTTON_MIDDLE — отрицательный int-код, который отлично работает.
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
