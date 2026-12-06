@@ -18,9 +18,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class TemplateModClient implements ClientModInitializer {
+    
     private static boolean wasMiddleDown = false;
-    private static final Set<Integer> pressedKeys = new HashSet<>();
     private static boolean wasFreeLookKeyDown = false;
+    private static final Set<Integer> pressedKeys = new HashSet<>();
 
     @Override
     public void onInitializeClient() {
@@ -33,19 +34,17 @@ public class TemplateModClient implements ClientModInitializer {
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null || client.gui.screen() != null) return;
+            if (client.player == null) return;
 
-            // === 8) Управление Free Look (Left Alt) ===
             boolean isFreeLookKeyDown = InputConstants.isKeyDown(InputConstants.KEY_LALT);
             if (isFreeLookKeyDown && !wasFreeLookKeyDown) {
-                KillAuraModule.toggleFreeLook(client);
+                KillAuraModule.toggleFreeLook();
             }
             wasFreeLookKeyDown = isFreeLookKeyDown;
 
-            // === Тик KillAura ===
             KillAuraModule.tick();
 
-            // === Бинды ===
+            if (client.gui.screen() != null) return; 
             for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                 if (mod.boundKey != -1) {
                     boolean isDown = InputConstants.isKeyDown(mod.boundKey);
@@ -59,7 +58,6 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
-            // === Средняя кнопка мыши (друзья) ===
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
@@ -79,7 +77,6 @@ public class TemplateModClient implements ClientModInitializer {
             wasMiddleDown = isMiddleDown;
         });
 
-        // === Открытие GUI ===
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             if (message.trim().equalsIgnoreCase("(nosuf)")) {
                 Minecraft client = Minecraft.getInstance();
