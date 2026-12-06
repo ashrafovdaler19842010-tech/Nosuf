@@ -2,10 +2,10 @@ package com.example.client.mixin;
 
 import com.example.client.ClickGuiScreen;
 import net.minecraft.client.Camera;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.renderer.Lightmap; // Замена LightTexture в 26.3
+import net.minecraft.client.DeltaTracker; // Замена RenderTickCounter
+import net.minecraft.client.renderer.Lightmap; // Замена LightTexture
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer; // Новый путь FogRenderer
 import net.minecraft.client.renderer.rendertype.RenderType; // Новый путь RenderType
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +19,7 @@ public class NoRenderMixin {
 
     // 1. Убираем туман (Fog)
     @Inject(method = "applyFog", at = @At("HEAD"), cancellable = true)
-    private void removeFog(Camera camera, int viewDistance, boolean thick, RenderTickCounter tickCounter, float skyDarkness, ClientLevel world, CallbackInfoReturnable<org.joml.Vector4f> cir) {
+    private void removeFog(Camera camera, int viewDistance, boolean thick, DeltaTracker tickCounter, float skyDarkness, ClientLevel world, CallbackInfoReturnable<org.joml.Vector4f> cir) {
         if (ClickGuiScreen.isModuleEnabled("NoRender")) {
             cir.setReturnValue(new org.joml.Vector4f(0, 0, 0, 0)); // Прозрачный туман
         }
