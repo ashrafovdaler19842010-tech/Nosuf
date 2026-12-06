@@ -1,6 +1,7 @@
 package com.example.client;
 
-import com.example.client.modules.TriggerBot;
+import com.example.client.modules.ClickSimulator;
+import com.example.client.modules.ConditionChecker;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -51,15 +52,20 @@ public class TemplateModClient implements ClientModInitializer {
             // ✅ ИСПРАВЛЕНО: используем while вместо if.
             // Это гарантирует, что ни одно нажатие не будет пропущено.
             while (TRIGGER_BOT_KEY.consumeClick()) {
-                TriggerBot.enabled = !TriggerBot.enabled;
+                // Переключаем состояние в ConditionChecker
+                ConditionChecker.enabled = !ConditionChecker.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
                     if (mod.name.equals("TriggerBot")) {
-                        mod.enabled = TriggerBot.enabled;
+                        mod.enabled = ConditionChecker.enabled;
                     }
                 }
             }
 
-            TriggerBot.update();
+            // === НОВАЯ ЛОГИКА ТРИГГЕР-БОТА ===
+            // Если все условия совпали, имитируем нажатие ЛКМ
+            if (ConditionChecker.isReadyToAttack()) {
+                ClickSimulator.simulateLeftClick();
+            }
 
             // Если открыт GUI, не обрабатываем клики мыши по миру
             if (client.gui.screen() != null) return;
