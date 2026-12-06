@@ -425,9 +425,9 @@ public class ClickGuiScreen extends Screen {
                             TriggerBotManager.useSprintReset = !TriggerBotManager.useSprintReset; 
                             playGuiSound(); return true; 
                         }
-                        // 4. Multipoints
+                        // 4. Free Look
                         if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
-                            MultipointManager.enabled = !MultipointManager.enabled; 
+                            TriggerBotManager.freeLookSetting = !TriggerBotManager.freeLookSetting; 
                             playGuiSound(); return true; 
                         }
                         // 5. Fall One Hit
@@ -446,7 +446,7 @@ public class ClickGuiScreen extends Screen {
                             playGuiSound(); return true; 
                         }
                     }
-                    modY += 170; // Увеличили высоту под новые настройки
+                    modY += 190; // Увеличили высоту под новые настройки
                 }
             }
         } else {
@@ -658,7 +658,7 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = mod.name.equals("KillAura") ? 170 : 75;
+                    int subHeight = mod.name.equals("KillAura") ? 190 : 75;
                     
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
@@ -671,7 +671,7 @@ public class ClickGuiScreen extends Screen {
                         drawStyledText(g, "Rotation: " + modeStr, cardX + 15, subY + 5, 0xFFFFFFFF);
                         drawStyledText(g, "Only Crits: " + (TriggerBotManager.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBotManager.onlyCrits ? accent : 0xFFA1A1AA);
                         drawStyledText(g, "Sprint Reset: " + (TriggerBotManager.useSprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBotManager.useSprintReset ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Multipoints: " + (MultipointManager.enabled ? "ON" : "OFF"), cardX + 15, subY + 65, MultipointManager.enabled ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Free Look: " + (TriggerBotManager.freeLookSetting ? "ON" : "OFF"), cardX + 15, subY + 65, TriggerBotManager.freeLookSetting ? accent : 0xFFA1A1AA);
                         drawStyledText(g, "Fall One Hit: " + (TriggerBotManager.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 85, TriggerBotManager.fallOneHit ? accent : 0xFFA1A1AA);
                         drawStyledText(g, "Attack Range: " + TriggerBotManager.attackRange, cardX + 15, subY + 105, 0xFFFFFFFF);
                         drawStyledText(g, "Aim Range: " + TargetManager.aimRange, cardX + 15, subY + 125, 0xFFFFFFFF);
