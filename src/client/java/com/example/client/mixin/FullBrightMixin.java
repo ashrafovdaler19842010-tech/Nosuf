@@ -14,7 +14,8 @@ public class FullBrightMixin {
     private void onLoad(CallbackInfo ci) {
         if (ClickGuiScreen.isModuleEnabled("FullBright")) {
             Options options = (Options) (Object) this;
-            options.gamma.set(10.0D); // Ставим максимальную гамму
+            // В 26.3 gamma() возвращает SimpleOption<Double>, к которому применяется .set()
+            options.gamma().set(10.0D); 
         }
     }
 }
