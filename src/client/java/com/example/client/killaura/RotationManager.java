@@ -38,7 +38,7 @@ public class RotationManager {
 
         float[] finalAngles = rotation.calculate(targetYaw, targetPitch, mc.player.getYRot(), mc.player.getXRot());
         
-        // ТОЛЬКО ТЕЛО (Free Look не ломается)
+        // ВАЖНО: Меняем ТОЛЬКО тело, камера (FreeLook) остается на месте
         mc.player.setYRot(finalAngles[0]);
         mc.player.setXRot(finalAngles[1]);
     }
