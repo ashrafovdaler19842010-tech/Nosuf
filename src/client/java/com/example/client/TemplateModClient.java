@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.example.client.modules.AimBot;
 import com.example.client.modules.ClickSimulator;
 import com.example.client.modules.ConditionChecker;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -49,6 +50,12 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
+            // === AIMBOT ===
+            // Вызывается каждый тик, независимо от триггербота.
+            // Внутри проверяется AimBot.enabled и все настройки.
+            AimBot.onTick();
+
+            // === TRIGGERBOT (вкл/выкл по бинду) ===
             while (TRIGGER_BOT_KEY.consumeClick()) {
                 ConditionChecker.enabled = !ConditionChecker.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
@@ -58,10 +65,12 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
+            // === TRIGGERBOT (удар) ===
             if (ConditionChecker.isReadyToAttack()) {
                 ClickSimulator.simulateLeftClick();
             }
 
+            // === Друзья на среднюю кнопку мыши ===
             if (client.gui.screen() != null) return;
 
             boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
