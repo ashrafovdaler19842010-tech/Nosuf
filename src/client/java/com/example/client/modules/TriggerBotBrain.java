@@ -16,7 +16,8 @@ public class TriggerBotBrain {
 
     public static boolean isReadyToAttack() {
         if (!enabled) return false;
-        if (mc.player == null || mc.level == null || mc.screen != null) return false;
+        // ✅ ИСПРАВЛЕНО: mc.screen -> mc.gui.screen()
+        if (mc.player == null || mc.level == null || mc.gui.screen() != null) return false;
 
         // 1. Строгая проверка: смотрим ли мы прямо на ХИТБОКС игрока
         if (!(mc.hitResult instanceof EntityHitResult hitResult)) return false;
