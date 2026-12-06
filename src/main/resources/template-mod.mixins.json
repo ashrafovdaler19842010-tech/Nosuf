@@ -4,12 +4,7 @@
 	"package": "com.example.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [],
-	"client": [
-		"FogRendererMixin",
-		"LightmapMixin",
-		"EntityRendererMixin",
-		"FullBrightMixin"
-	],
+	"client": [],
 	"injectors": {
 		"defaultRequire": 1
 	}
