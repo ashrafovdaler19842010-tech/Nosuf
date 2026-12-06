@@ -4,7 +4,9 @@ import com.example.client.modules.TriggerBot;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,6 +19,7 @@ import net.minecraft.world.phys.EntityHitResult;
 
 public class TemplateModClient implements ClientModInitializer {
     
+    public static KeyMapping TRIGGER_BOT_KEY;
     private static boolean wasMiddleDown = false;
 
     @Override
@@ -27,18 +30,35 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
+        // Регистрируем KeyMapping для бинда (позволяет корректно ловить клавиши в 26.3)
+        TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.nosuf.triggerbot",
+            InputConstants.Type.KEYSYM,
+            InputConstants.UNKNOWN.getValue(),
+            "category.nosuf"
+        ));
+
         HudRenderer.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            // Тик триггер бота
+            // Проверка нажатия бинда
+            if (TRIGGER_BOT_KEY.consumeClick()) {
+                TriggerBot.enabled = !TriggerBot.enabled;
+                for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
+                    if (mod.name.equals("TriggerBot")) {
+                        mod.enabled = TriggerBot.enabled;
+                    }
+                }
+            }
+
             TriggerBot.update();
 
             if (client.gui.screen() != null) return;
             
-            // Друзья (Средняя кнопка)
-            boolean isMiddleDown = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
+            // Друзья
+            boolean isMiddleDown = InputConstants.isKeyDown(client.getWindow().getWindow(), InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
                     Entity target = entityHit.getEntity();
