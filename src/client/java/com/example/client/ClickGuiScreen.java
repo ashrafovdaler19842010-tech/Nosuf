@@ -559,7 +559,7 @@ public class ClickGuiScreen extends Screen {
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
                 
                 // ✅ ИСПРАВЛЕНО: Показываем реальное имя клавиши (X, R, SPACE и т.д.), а не код
-                String bindText = mod.boundKey == -1 ? "..." : InputConstants.getKey(mod.boundKey, -1).getDisplayName().getString();
+                String bindText = mod.boundKey == -1 ? "..." : InputConstants.Type.KEYBOARD.getOrCreate(mod.boundKey).getDisplayName().getString();
                 drawStyledText(g, bindText, bindBtnX + 4, modY + 15, 0xFFFFFFFF);
 
                 modY += 44;
