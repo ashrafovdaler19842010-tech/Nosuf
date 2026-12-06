@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.example.client.modules.AimBot;
 import com.example.client.modules.ConditionChecker;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -44,6 +45,7 @@ public class ClickGuiScreen extends Screen {
 
     static {
         MODULES.add(new VisualModule("TriggerBot", "Автоудар по цели под прицелом", Category.COMBAT, false));
+        MODULES.add(new VisualModule("AimBot", "Плавное наведение на цель", Category.COMBAT, false));
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         
@@ -351,6 +353,7 @@ public class ClickGuiScreen extends Screen {
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
                         if (mod.name.equals("TriggerBot")) ConditionChecker.enabled = mod.enabled;
+                        if (mod.name.equals("AimBot")) AimBot.enabled = mod.enabled;
                         playGuiSound(); return true;
                     }
                     mod.expanded = !mod.expanded;
@@ -373,7 +376,28 @@ public class ClickGuiScreen extends Screen {
                         if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; playGuiSound(); return true; }
                         if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; playGuiSound(); return true; }
                     }
-                    modY += 140; 
+                    else if (mod.name.equals("AimBot")) {
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { AimBot.onlySword = !AimBot.onlySword; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { AimBot.onlyX = !AimBot.onlyX; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { AimBot.smooth = !AimBot.smooth; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { AimBot.beforeHitbox = !AimBot.beforeHitbox; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { AimBot.useInOut = !AimBot.useInOut; playGuiSound(); return true; }
+
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15))  { AimBot.range = Math.max(1.0, AimBot.range - 0.5); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15))  { AimBot.range = Math.min(6.0, AimBot.range + 0.5); playGuiSound(); return true; }
+                        
+                        if (isInside(lx, ly, cardX + 10, subY + 125, 20, 15))  { AimBot.fov = Math.max(30.0, AimBot.fov - 10.0); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 125, 20, 15))  { AimBot.fov = Math.min(360.0, AimBot.fov + 10.0); playGuiSound(); return true; }
+
+                        if (isInside(lx, ly, cardX + 10, subY + 145, 20, 15))  { AimBot.speed = Math.max(0.05, AimBot.speed - 0.05); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 145, 20, 15))  { AimBot.speed = Math.min(1.0, AimBot.speed + 0.05); playGuiSound(); return true; }
+
+                        if (isInside(lx, ly, cardX + 10, subY + 165, 20, 15))  { AimBot.aimHeight = Math.max(0.1, AimBot.aimHeight - 0.05); playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 165, 20, 15))  { AimBot.aimHeight = Math.min(1.0, AimBot.aimHeight + 0.05); playGuiSound(); return true; }
+                    }
+                    if (mod.name.equals("TriggerBot")) modY += 140;
+                    else if (mod.name.equals("AimBot")) modY += 190;
+                    else modY += 75;
                 }
             }
         } else {
@@ -568,7 +592,7 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = mod.name.equals("TriggerBot") ? 130 : 75;
+                    int subHeight = mod.name.equals("TriggerBot") ? 130 : (mod.name.equals("AimBot") ? 190 : 75);
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
@@ -585,7 +609,29 @@ public class ClickGuiScreen extends Screen {
                         drawStyledText(g, "+", cardX + 40, subY + 85, accent);
                         drawStyledText(g, "-", cardX + 15, subY + 105, accent);
                         drawStyledText(g, "+", cardX + 40, subY + 105, accent);
-                    } else {
+                    } 
+                    else if (mod.name.equals("AimBot")) {
+                        drawStyledText(g, "Only Sword: " + (AimBot.onlySword ? "ON" : "OFF"), cardX + 15, subY + 5, AimBot.onlySword ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Only X: " + (AimBot.onlyX ? "ON" : "OFF"), cardX + 15, subY + 25, AimBot.onlyX ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Smooth: " + (AimBot.smooth ? "ON" : "OFF"), cardX + 15, subY + 45, AimBot.smooth ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Before Hitbox: " + (AimBot.beforeHitbox ? "ON" : "OFF"), cardX + 15, subY + 65, AimBot.beforeHitbox ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "In/Out: " + (AimBot.useInOut ? "ON" : "OFF"), cardX + 15, subY + 85, AimBot.useInOut ? accent : 0xFFA1A1AA);
+
+                        drawStyledText(g, "Range: " + String.format("%.1f", AimBot.range), cardX + 65, subY + 105, 0xFFFFFFFF);
+                        drawStyledText(g, "FOV: " + (int)AimBot.fov, cardX + 65, subY + 125, 0xFFFFFFFF);
+                        drawStyledText(g, "Speed: " + String.format("%.2f", AimBot.speed), cardX + 65, subY + 145, 0xFFFFFFFF);
+                        drawStyledText(g, "Height: " + String.format("%.2f", AimBot.aimHeight), cardX + 65, subY + 165, 0xFFFFFFFF);
+
+                        drawStyledText(g, "-", cardX + 15, subY + 105, accent);
+                        drawStyledText(g, "+", cardX + 40, subY + 105, accent);
+                        drawStyledText(g, "-", cardX + 15, subY + 125, accent);
+                        drawStyledText(g, "+", cardX + 40, subY + 125, accent);
+                        drawStyledText(g, "-", cardX + 15, subY + 145, accent);
+                        drawStyledText(g, "+", cardX + 40, subY + 145, accent);
+                        drawStyledText(g, "-", cardX + 15, subY + 165, accent);
+                        drawStyledText(g, "+", cardX + 40, subY + 165, accent);
+                    }
+                    else {
                         drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
                     }
                     modY += subHeight;
