@@ -1,7 +1,3 @@
 {
-  "gui_soft_click": { "sounds": [ { "name": "nosuf:gui_soft_click", "stream": false } ] },
-  "gui_pop":        { "sounds": [ { "name": "nosuf:gui_pop",        "stream": false } ] },
-  "gui_bubble":     { "sounds": [ { "name": "nosuf:gui_bubble",     "stream": false } ] },
-  "gui_switch":     { "sounds": [ { "name": "nosuf:gui_switch",     "stream": false } ] },
-  "gui_glass":      { "sounds": [ { "name": "nosuf:gui_glass",      "stream": false } ] }
+  "gui_soft_click": { "sounds": [ { "name": "nosuf:gui_soft_click", "stream": false } ] }
 }
