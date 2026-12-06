@@ -14,12 +14,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 
-// НОВЫЕ ИМПОРТЫ ДЛЯ КИЛКИ
-import com.example.client.killaura.RotationManager;
-import com.example.client.killaura.TargetManager;
-import com.example.client.killaura.TriggerBotManager;
-import com.example.client.killaura.multipoints.MultipointManager;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,9 +44,7 @@ public class ClickGuiScreen extends Screen {
     private static VisualModule listeningModule = null;
 
     static {
-        // --- Добавили KillAura сюда ---
-        MODULES.add(new VisualModule("KillAura", "Автоматически бьет врагов", Category.COMBAT, false));
-        
+        // Килка удалена. Остались только визуальные и базовые модули.
         MODULES.add(new VisualModule("TargetHUD", "Отображает здоровье и броню цели в бою", Category.COMBAT, true));
         MODULES.add(new VisualModule("PlayerESP", "Красивая обводка и подсветка игроков", Category.RENDER, false));
         MODULES.add(new VisualModule("Sprint", "Автоматический бег при движении вперёд", Category.MOVEMENT, true));
@@ -395,7 +387,6 @@ public class ClickGuiScreen extends Screen {
                     }
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
-                        if (mod.name.equals("KillAura")) KillAuraModule.enabled = mod.enabled;
                         playGuiSound();
                         return true;
                     }
@@ -405,49 +396,6 @@ public class ClickGuiScreen extends Screen {
                 }
                 
                 modY += 44;
-
-                // --- НОВЫЕ НАСТРОЙКИ KILLAURA ---
-                if (mod.expanded) {
-                    int subY = modY - 5;
-                    if (mod.name.equals("KillAura")) {
-                        // 1. Rotation Mode
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15)) { 
-                            RotationManager.rotationMode = (RotationManager.rotationMode + 1) % 5; // 0=FunTime, 1=Snap, 2=Grim, 3=Vulcan, 4=Legit
-                            playGuiSound(); return true; 
-                        }
-                        // 2. Only Crits
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { 
-                            TriggerBotManager.onlyCrits = !TriggerBotManager.onlyCrits; 
-                            playGuiSound(); return true; 
-                        }
-                        // 3. Sprint Reset
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { 
-                            TriggerBotManager.useSprintReset = !TriggerBotManager.useSprintReset; 
-                            playGuiSound(); return true; 
-                        }
-                        // 4. Free Look
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
-                            TriggerBotManager.freeLookSetting = !TriggerBotManager.freeLookSetting; 
-                            playGuiSound(); return true; 
-                        }
-                        // 5. Fall One Hit
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { 
-                            TriggerBotManager.fallOneHit = !TriggerBotManager.fallOneHit; 
-                            playGuiSound(); return true; 
-                        }
-                        // 6. Attack Range (Жестко 3.0)
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 200, 15)) { 
-                            TriggerBotManager.attackRange = 3.0f; // Блокируем на 3 блоках
-                            playGuiSound(); return true; 
-                        }
-                        // 7. Aim Range (2.0 - 6.0)
-                        if (isInside(lx, ly, cardX + 10, subY + 125, 200, 15)) { 
-                            TargetManager.aimRange = (TargetManager.aimRange >= 6.0f) ? 2.0f : TargetManager.aimRange + 0.5f; 
-                            playGuiSound(); return true; 
-                        }
-                    }
-                    modY += 190; // Увеличили высоту под новые настройки
-                }
             }
         } else {
             int cardX = contentX + 10;
@@ -658,26 +606,14 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = mod.name.equals("KillAura") ? 190 : 75;
+                    int subHeight = 75; // Стандартная высота для пустой карточки
                     
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
-                    if (mod.name.equals("KillAura")) {
-                        String modeStr = switch (RotationManager.rotationMode) {
-                            case 0 -> "FunTime"; case 1 -> "Snap"; case 2 -> "Grim"; case 3 -> "Vulcan"; case 4 -> "Legit";
-                            default -> "Unknown";
-                        };
-                        drawStyledText(g, "Rotation: " + modeStr, cardX + 15, subY + 5, 0xFFFFFFFF);
-                        drawStyledText(g, "Only Crits: " + (TriggerBotManager.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBotManager.onlyCrits ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Sprint Reset: " + (TriggerBotManager.useSprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBotManager.useSprintReset ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Free Look: " + (TriggerBotManager.freeLookSetting ? "ON" : "OFF"), cardX + 15, subY + 65, TriggerBotManager.freeLookSetting ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Fall One Hit: " + (TriggerBotManager.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 85, TriggerBotManager.fallOneHit ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Attack Range: " + TriggerBotManager.attackRange, cardX + 15, subY + 105, 0xFFFFFFFF);
-                        drawStyledText(g, "Aim Range: " + TargetManager.aimRange, cardX + 15, subY + 125, 0xFFFFFFFF);
-                    } else {
-                        drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
-                    }
+                    // Текст-заглушка для модулей, у которых пока нет настроек
+                    drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
+                    
                     modY += subHeight;
                 }
             }
