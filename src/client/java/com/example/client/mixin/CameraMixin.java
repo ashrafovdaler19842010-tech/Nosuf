@@ -18,7 +18,7 @@ public abstract class CameraMixin {
     @Inject(method = "update", at = @At("TAIL"))
     public void update(CallbackInfo ci) {
         // Применяем поворот камеры только если Аура и Free Look активны, и мы в игре
-        if (KillAuraModule.freeLookEnabled && KillAuraModule.enabled && Minecraft.getInstance().screen == null) {
+        if (KillAuraModule.freeLookEnabled && KillAuraModule.enabled && Minecraft.getInstance().gui.screen() == null) {
             this.setRotation(KillAuraModule.freeLookYaw, KillAuraModule.freeLookPitch);
         }
     }
