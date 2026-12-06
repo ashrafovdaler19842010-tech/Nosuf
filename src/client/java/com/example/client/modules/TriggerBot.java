@@ -10,17 +10,16 @@ import net.minecraft.world.entity.SwingAnimation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.EntityHitResult;
 
 public class TriggerBot {
     private static final Minecraft mc = Minecraft.getInstance();
 
     // === НАСТРОЙКИ (Для GUI) ===
     public static boolean enabled = false;
-    public static boolean onlyCrits = true; // Оставлено для совместимости с GUI
+    public static boolean onlyCrits = true;
     public static boolean attackWhileEating = false;
     public static boolean throughShield = true;
     public static boolean ignoreFriends = true;
@@ -29,7 +28,7 @@ public class TriggerBot {
     public static boolean targetMonsters = true;
     public static boolean targetVillagers = true;
 
-    // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ (логика пика прыжка из 1.21.4) ===
+    // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ ===
     private static boolean attackedThisJump = false;
     private static double lastVelocityY = 0;
     private static boolean peakReached = false;
@@ -39,7 +38,7 @@ public class TriggerBot {
 
     public static void update() {
         if (!enabled) return;
-        if (mc.player == null || mc.level == null || mc.interactionManager == null) return;
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (mc.gui.screen() != null) return;
 
         // Сброс состояния при приземлении
@@ -52,11 +51,9 @@ public class TriggerBot {
 
         // 1. Поиск цели
         LivingEntity target = null;
-        if (mc.crosshairPickEntity instanceof EntityHitResult ehr) {
-            Entity e = ehr.getEntity();
-            if (e instanceof LivingEntity living && isValidTarget(living)) {
-                target = living;
-            }
+        Entity crosshair = mc.crosshairPickEntity;
+        if (crosshair instanceof LivingEntity living && isValidTarget(living)) {
+            target = living;
         }
         if (target == null) return;
 
@@ -70,10 +67,10 @@ public class TriggerBot {
 
         // 4. Бить сквозь щит
         if (throughShield && mc.player.isUsingItem() && mc.player.getUseItem().is(Items.SHIELD)) {
-            mc.interactionManager.stopUsingItem(mc.player);
+            mc.gameMode.stopUsingItem(mc.player);
         }
 
-        // 5. Только криты (логика из твоего кода для 1.21.4)
+        // 5. Только криты
         if (onlyCrits) {
             boolean canCrit = !mc.player.onGround() &&
                               !mc.player.isInWater() &&
@@ -91,7 +88,7 @@ public class TriggerBot {
         // 6. Проверка дистанции
         if (mc.player.distanceToSqr(target) > REACH * REACH) return;
 
-        // 7. Логика пика прыжка (из 1.21.4)
+        // 7. Логика пика прыжка
         double currentVelY = mc.player.getDeltaMovement().y;
         boolean isPeak = lastVelocityY > 0 && currentVelY <= 0;
 
@@ -110,10 +107,9 @@ public class TriggerBot {
 
         // === ИСПРАВЛЕННЫЙ ПОРЯДОК ПАКЕТОВ ДЛЯ 26.3 ===
         // 1. ATTACK (INTERACT)
-        mc.interactionManager.attack(mc.player, target);
+        mc.gameMode.attack(mc.player, target);
 
         // 2. ANIMATION (взмах) — ПРАВИЛЬНЫЙ ВЫЗОВ ДЛЯ 26.3
-        //    Используем SwingAnimation.WHACK (обычный удар).
         mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.WHACK);
 
         attackedThisJump = true;
@@ -124,9 +120,6 @@ public class TriggerBot {
     private static boolean isValidTarget(LivingEntity entity) {
         if (entity == null || entity.isDeadOrDying() || !entity.isAlive() || entity == mc.player) return false;
         if (entity instanceof ArmorStand) return false;
-
-        // Проверка AntiBot (если у тебя есть такой менеджер — раскомментируй и адаптируй)
-        // if (Manager.FUNCTION_MANAGER.antiBot.check(entity)) return false;
 
         if (entity instanceof Player) {
             if (!targetPlayers) return false;
@@ -139,6 +132,6 @@ public class TriggerBot {
             return false;
         }
 
-        return !entity.hasEffect(MobEffects.INVISIBILITY) || mc.player.canSee(entity);
+        return !entity.hasEffect(MobEffects.INVISIBILITY) || mc.player.hasLineOfSight(entity);
     }
 }
