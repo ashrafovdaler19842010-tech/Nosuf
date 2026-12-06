@@ -84,7 +84,8 @@ public class TriggerBot {
         mc.gameMode.attack(mc.player, target);
         
         // Свайп рукой (виден всем) - ИСПРАВЛЕНО ПОД 26.3
-        mc.player.swing(InteractionHand.MAIN_HAND, Player.SwingAnimation.WHACK, true);
+        // Берем анимацию атаки прямо из предмета в руке
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), true);
 
         // Обновляем тайминги
         lastAttackTime = System.currentTimeMillis();
