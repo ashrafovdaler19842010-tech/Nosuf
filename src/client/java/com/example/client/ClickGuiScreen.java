@@ -14,6 +14,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 
+// НОВЫЕ ИМПОРТЫ ДЛЯ КИЛКИ
+import com.example.client.killaura.RotationManager;
+import com.example.client.killaura.TargetManager;
+import com.example.client.killaura.TriggerBotManager;
+import com.example.client.killaura.multipoints.MultipointManager;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -406,36 +412,41 @@ public class ClickGuiScreen extends Screen {
                     if (mod.name.equals("KillAura")) {
                         // 1. Rotation Mode
                         if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15)) { 
-                            KillAuraModule.componentMode = (KillAuraModule.componentMode + 1) % 14; 
+                            RotationManager.rotationMode = (RotationManager.rotationMode + 1) % 5; // 0=FunTime, 1=Snap, 2=Grim, 3=Vulcan, 4=Legit
                             playGuiSound(); return true; 
                         }
                         // 2. Only Crits
                         if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { 
-                            KillAuraModule.onlyCrits = !KillAuraModule.onlyCrits; 
+                            TriggerBotManager.onlyCrits = !TriggerBotManager.onlyCrits; 
                             playGuiSound(); return true; 
                         }
                         // 3. Sprint Reset
                         if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { 
-                            KillAuraModule.useSprintReset = !KillAuraModule.useSprintReset; 
+                            TriggerBotManager.useSprintReset = !TriggerBotManager.useSprintReset; 
                             playGuiSound(); return true; 
                         }
                         // 4. Multipoints
                         if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
-                            KillAuraModule.multipointEnabled = !KillAuraModule.multipointEnabled; 
+                            MultipointManager.enabled = !MultipointManager.enabled; 
                             playGuiSound(); return true; 
                         }
-                        // 5. Attack Range (Жестко 3.0)
+                        // 5. Fall One Hit
                         if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { 
-                            KillAuraModule.attackRange = 3.0f; // Блокируем на 3 блоках
+                            TriggerBotManager.fallOneHit = !TriggerBotManager.fallOneHit; 
                             playGuiSound(); return true; 
                         }
-                        // 6. Aim Range (2.0 - 6.0)
+                        // 6. Attack Range (Жестко 3.0)
                         if (isInside(lx, ly, cardX + 10, subY + 105, 200, 15)) { 
-                            KillAuraModule.preRange = (KillAuraModule.preRange >= 6.0f) ? 2.0f : KillAuraModule.preRange + 0.5f; 
+                            TriggerBotManager.attackRange = 3.0f; // Блокируем на 3 блоках
+                            playGuiSound(); return true; 
+                        }
+                        // 7. Aim Range (2.0 - 6.0)
+                        if (isInside(lx, ly, cardX + 10, subY + 125, 200, 15)) { 
+                            TargetManager.aimRange = (TargetManager.aimRange >= 6.0f) ? 2.0f : TargetManager.aimRange + 0.5f; 
                             playGuiSound(); return true; 
                         }
                     }
-                    modY += 150; 
+                    modY += 170; // Увеличили высоту под новые настройки
                 }
             }
         } else {
@@ -647,24 +658,23 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = mod.name.equals("KillAura") ? 150 : 75;
+                    int subHeight = mod.name.equals("KillAura") ? 170 : 75;
                     
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
                     if (mod.name.equals("KillAura")) {
-                        String modeStr = switch (KillAuraModule.componentMode) {
-                            case 0 -> "Smooth"; case 1 -> "Snap"; case 2 -> "Legit"; case 3 -> "FunTime";
-                            case 4 -> "FunTime Test"; case 5 -> "FunTimeSmooth"; case 6 -> "HolyWorld"; case 7 -> "SpookyTime";
-                            case 8 -> "ReallyWorld"; case 9 -> "Grim"; case 10 -> "Grim 2"; case 11 -> "Vulcan"; case 12 -> "HvH";
-                            case 13 -> "FunSkyHvH"; default -> "Unknown";
+                        String modeStr = switch (RotationManager.rotationMode) {
+                            case 0 -> "FunTime"; case 1 -> "Snap"; case 2 -> "Grim"; case 3 -> "Vulcan"; case 4 -> "Legit";
+                            default -> "Unknown";
                         };
                         drawStyledText(g, "Rotation: " + modeStr, cardX + 15, subY + 5, 0xFFFFFFFF);
-                        drawStyledText(g, "Only Crits: " + (KillAuraModule.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 25, KillAuraModule.onlyCrits ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Sprint Reset: " + (KillAuraModule.useSprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, KillAuraModule.useSprintReset ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Multipoints: " + (KillAuraModule.multipointEnabled ? "ON" : "OFF"), cardX + 15, subY + 65, KillAuraModule.multipointEnabled ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Attack Range: " + KillAuraModule.attackRange, cardX + 15, subY + 85, 0xFFFFFFFF);
-                        drawStyledText(g, "Aim Range: " + KillAuraModule.preRange, cardX + 15, subY + 105, 0xFFFFFFFF);
+                        drawStyledText(g, "Only Crits: " + (TriggerBotManager.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBotManager.onlyCrits ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Sprint Reset: " + (TriggerBotManager.useSprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBotManager.useSprintReset ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Multipoints: " + (MultipointManager.enabled ? "ON" : "OFF"), cardX + 15, subY + 65, MultipointManager.enabled ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Fall One Hit: " + (TriggerBotManager.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 85, TriggerBotManager.fallOneHit ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Attack Range: " + TriggerBotManager.attackRange, cardX + 15, subY + 105, 0xFFFFFFFF);
+                        drawStyledText(g, "Aim Range: " + TargetManager.aimRange, cardX + 15, subY + 125, 0xFFFFFFFF);
                     } else {
                         drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
                     }
