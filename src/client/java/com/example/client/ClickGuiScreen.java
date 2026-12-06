@@ -1,6 +1,6 @@
 package com.example.client;
 
-import com.example.client.modules.TriggerBot;
+import com.example.client.modules.ConditionChecker;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -349,7 +349,7 @@ public class ClickGuiScreen extends Screen {
                     if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) { listeningModule = mod; playGuiSound(); return true; }
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
-                        if (mod.name.equals("TriggerBot")) TriggerBot.enabled = mod.enabled;
+                        if (mod.name.equals("TriggerBot")) ConditionChecker.enabled = mod.enabled;
                         playGuiSound(); return true;
                     }
                     mod.expanded = !mod.expanded;
@@ -361,17 +361,21 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("TriggerBot")) {
-                        // Обновленные настройки из 1.21.4
-                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { TriggerBot.onlyCrits = !TriggerBot.onlyCrits; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { TriggerBot.attackWhileEating = !TriggerBot.attackWhileEating; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { TriggerBot.throughShield = !TriggerBot.throughShield; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { TriggerBot.ignoreFriends = !TriggerBot.ignoreFriends; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { TriggerBot.targetPlayers = !TriggerBot.targetPlayers; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 105, 200, 15)) { TriggerBot.targetMobs = !TriggerBot.targetMobs; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 125, 200, 15)) { TriggerBot.targetMonsters = !TriggerBot.targetMonsters; playGuiSound(); return true; }
-                        if (isInside(lx, ly, cardX + 10, subY + 145, 200, 15)) { TriggerBot.targetVillagers = !TriggerBot.targetVillagers; playGuiSound(); return true; }
+                        // Новые настройки
+                        if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15))  { ConditionChecker.onlyCrits = !ConditionChecker.onlyCrits; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { ConditionChecker.onlySword = !ConditionChecker.onlySword; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { ConditionChecker.sprintReset = !ConditionChecker.sprintReset; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { ConditionChecker.waterAttack = !ConditionChecker.waterAttack; playGuiSound(); return true; }
+                        
+                        // Ползунок Min Cooldown
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 20, 15))  { ConditionChecker.minCooldown--; if (ConditionChecker.minCooldown < 0) ConditionChecker.minCooldown = 0; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 85, 20, 15))  { ConditionChecker.minCooldown++; if (ConditionChecker.minCooldown > 100) ConditionChecker.minCooldown = 100; playGuiSound(); return true; }
+                        
+                        // Ползунок Max Cooldown
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 20, 15)) { ConditionChecker.maxCooldown--; if (ConditionChecker.maxCooldown < 0) ConditionChecker.maxCooldown = 0; playGuiSound(); return true; }
+                        if (isInside(lx, ly, cardX + 35, subY + 105, 20, 15)) { ConditionChecker.maxCooldown++; if (ConditionChecker.maxCooldown > 100) ConditionChecker.maxCooldown = 100; playGuiSound(); return true; }
                     }
-                    modY += 160; 
+                    modY += 140; 
                 }
             }
         } else {
@@ -558,7 +562,6 @@ public class ClickGuiScreen extends Screen {
                 int bindBtnX = cardX + cardW - 25;
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
                 
-                // ✅ ИСПРАВЛЕНО: Показываем реальное имя клавиши (X, R, SPACE и т.д.), а не код
                 String bindText = mod.boundKey == -1 ? "..." : InputConstants.Type.KEYBOARD.getOrCreate(mod.boundKey).getDisplayName().getString();
                 drawStyledText(g, bindText, bindBtnX + 4, modY + 15, 0xFFFFFFFF);
 
@@ -567,21 +570,24 @@ public class ClickGuiScreen extends Screen {
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    // ✅ Увеличили высоту для новых настроек
-                    int subHeight = mod.name.equals("TriggerBot") ? 160 : 75;
+                    int subHeight = mod.name.equals("TriggerBot") ? 130 : 75;
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
                     if (mod.name.equals("TriggerBot")) {
-                        // ✅ Обновленный рендер настроек под новую логику
-                        drawStyledText(g, "Only Crits: " + (TriggerBot.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 5, TriggerBot.onlyCrits ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Attack Eating: " + (TriggerBot.attackWhileEating ? "ON" : "OFF"), cardX + 15, subY + 25, TriggerBot.attackWhileEating ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Through Shield: " + (TriggerBot.throughShield ? "ON" : "OFF"), cardX + 15, subY + 45, TriggerBot.throughShield ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Ignore Friends: " + (TriggerBot.ignoreFriends ? "ON" : "OFF"), cardX + 15, subY + 65, TriggerBot.ignoreFriends ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Target Players: " + (TriggerBot.targetPlayers ? "ON" : "OFF"), cardX + 15, subY + 85, TriggerBot.targetPlayers ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Target Mobs: " + (TriggerBot.targetMobs ? "ON" : "OFF"), cardX + 15, subY + 105, TriggerBot.targetMobs ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Target Monsters: " + (TriggerBot.targetMonsters ? "ON" : "OFF"), cardX + 15, subY + 125, TriggerBot.targetMonsters ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Target Villagers: " + (TriggerBot.targetVillagers ? "ON" : "OFF"), cardX + 15, subY + 145, TriggerBot.targetVillagers ? accent : 0xFFA1A1AA);
+                        // Новый рендер
+                        drawStyledText(g, "Only Crits: " + (ConditionChecker.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 5, ConditionChecker.onlyCrits ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Only Sword: " + (ConditionChecker.onlySword ? "ON" : "OFF"), cardX + 15, subY + 25, ConditionChecker.onlySword ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Sprint Reset: " + (ConditionChecker.sprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, ConditionChecker.sprintReset ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Water Attack: " + (ConditionChecker.waterAttack ? "ON" : "OFF"), cardX + 15, subY + 65, ConditionChecker.waterAttack ? accent : 0xFFA1A1AA);
+                        
+                        drawStyledText(g, "Min: " + ConditionChecker.minCooldown + "%", cardX + 65, subY + 85, 0xFFFFFFFF);
+                        drawStyledText(g, "Max: " + ConditionChecker.maxCooldown + "%", cardX + 65, subY + 105, 0xFFFFFFFF);
+                        
+                        drawStyledText(g, "-", cardX + 15, subY + 85, accent);
+                        drawStyledText(g, "+", cardX + 40, subY + 85, accent);
+                        drawStyledText(g, "-", cardX + 15, subY + 105, accent);
+                        drawStyledText(g, "+", cardX + 40, subY + 105, accent);
                     } else {
                         drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
                     }
