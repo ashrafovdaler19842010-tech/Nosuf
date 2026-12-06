@@ -2,95 +2,143 @@ package com.example.client.modules;
 
 import com.example.client.FriendSyncManager;
 import net.minecraft.client.Minecraft;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffects;
-
-import java.util.Random;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.SwingAnimation;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
 
 public class TriggerBot {
     private static final Minecraft mc = Minecraft.getInstance();
-    private static final Random random = new Random();
 
     // === НАСТРОЙКИ (Для GUI) ===
     public static boolean enabled = false;
-    public static boolean onlyCrits = true;
-    public static boolean fallOneHit = true;
-    public static boolean onlySword = false;
+    public static boolean onlyCrits = true; // Оставлено для совместимости с GUI
+    public static boolean attackWhileEating = false;
+    public static boolean throughShield = true;
     public static boolean ignoreFriends = true;
-    
-    public static int minDelay = 0;
-    public static int maxDelay = 5000;
+    public static boolean targetPlayers = true;
+    public static boolean targetMobs = true;
+    public static boolean targetMonsters = true;
+    public static boolean targetVillagers = true;
 
-    // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ ===
-    private static long lastAttackTime = 0;
-    private static long currentDelay = 0;
-    private static boolean hasHitThisFall = false;
+    // === ВНУТРЕННИЕ ПЕРЕМЕННЫЕ (логика пика прыжка из 1.21.4) ===
+    private static boolean attackedThisJump = false;
+    private static double lastVelocityY = 0;
+    private static boolean peakReached = false;
+    private static int postPeakTicks = 0;
+    private static final int ATTACK_DELAY_TICKS = 2;
+    private static final double REACH = 3.0;
 
     public static void update() {
         if (!enabled) return;
-        
-        if (mc.player == null || mc.level == null || mc.player.isDeadOrDying() || mc.gui.screen() != null) return;
+        if (mc.player == null || mc.level == null || mc.interactionManager == null) return;
+        if (mc.gui.screen() != null) return;
 
-        // 1. Проверка на цель (смотрим ли мы на игрока)
-        if (!(mc.crosshairPickEntity instanceof Player target)) return;
-        if (target == mc.player) return;
+        // Сброс состояния при приземлении
+        if (mc.player.onGround()) {
+            attackedThisJump = false;
+            lastVelocityY = 0;
+            peakReached = false;
+            postPeakTicks = 0;
+        }
 
-        // 2. Проверка на друга
-        if (ignoreFriends && FriendSyncManager.isFriend(target.getName().getString())) return;
+        // 1. Поиск цели
+        LivingEntity target = null;
+        if (mc.crosshairPickEntity instanceof EntityHitResult ehr) {
+            Entity e = ehr.getEntity();
+            if (e instanceof LivingEntity living && isValidTarget(living)) {
+                target = living;
+            }
+        }
+        if (target == null) return;
 
-        // 3. Проверка дистанции (строго меньше 3.0)
-        if (mc.player.distanceTo(target) > 2.9999f) return;
+        // 2. Проверка "Бить когда ешь"
+        if (!attackWhileEating && mc.player.isUsingItem() && !mc.player.getUseItem().is(Items.SHIELD)) {
+            return;
+        }
 
-        // 4. Проверка на оружие (только меч)
-        if (onlySword && !mc.player.getMainHandItem().is(ItemTags.SWORDS)) return;
+        // 3. Проверка кулдауна атаки
+        if (mc.player.getAttackStrengthScale(0.5F) < 0.9F) return;
 
-        // 5. Проверка кулдауна атаки (махов)
-        if (mc.player.getAttackStrengthScale(0.5F) < 0.93F) return;
+        // 4. Бить сквозь щит
+        if (throughShield && mc.player.isUsingItem() && mc.player.getUseItem().is(Items.SHIELD)) {
+            mc.interactionManager.stopUsingItem(mc.player);
+        }
 
-        // 6. Проверка состояния в воде
-        boolean isInWater = mc.player.isInWater() || mc.player.isInLava();
-        
-        // 7. Проверка на криты (как в ваниле)
-        if (onlyCrits && !isInWater) {
-            boolean isCritical = mc.player.fallDistance > 0.0F && !mc.player.onGround() 
-                    && !mc.player.onClimbable() && !mc.player.isInWater() 
-                    && !mc.player.hasEffect(MobEffects.BLINDNESS) && mc.player.getVehicle() == null;
-            
-            if (!isCritical) {
-                hasHitThisFall = false; // Сбрасываем флаг, если не крит
+        // 5. Только криты (логика из твоего кода для 1.21.4)
+        if (onlyCrits) {
+            boolean canCrit = !mc.player.onGround() &&
+                              !mc.player.isInWater() &&
+                              !mc.player.onClimbable();
+            if (!canCrit) {
+                lastVelocityY = 0;
+                peakReached = false;
+                postPeakTicks = 0;
                 return;
             }
         }
 
-        // 8. Логика Fall One Hit (Один удар за прыжок)
-        if (fallOneHit && !isInWater) {
-            if (mc.player.onGround() || mc.player.fallDistance <= 0.1F) {
-                hasHitThisFall = false; // Сброс, если приземлились или перестали падать
-            } else if (hasHitThisFall) {
-                return; // Уже били в этом полете
-            }
+        if (attackedThisJump) return;
+
+        // 6. Проверка дистанции
+        if (mc.player.distanceToSqr(target) > REACH * REACH) return;
+
+        // 7. Логика пика прыжка (из 1.21.4)
+        double currentVelY = mc.player.getDeltaMovement().y;
+        boolean isPeak = lastVelocityY > 0 && currentVelY <= 0;
+
+        if (isPeak) {
+            peakReached = true;
+            postPeakTicks = 0;
         }
 
-        // 9. Проверка задержки между ударами (Рандомная скорость)
-        long now = System.currentTimeMillis();
-        if (now - lastAttackTime < currentDelay) return;
-
-        // === ВЫПОЛНЕНИЕ УДАРА (ПРАВИЛЬНЫЙ ПОРЯДОК ПАКЕТОВ) ===
-        
-        // 1. Сначала отправляем пакет атаки (INTERACT)
-        mc.gameMode.attack(mc.player, target);
-        
-        // 2. Затем отправляем пакет анимации (ANIMATION)
-        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-
-        // Обновляем тайминги
-        lastAttackTime = System.currentTimeMillis();
-        currentDelay = random.nextInt(maxDelay - minDelay + 1) + minDelay;
-
-        if (!isInWater && fallOneHit && !mc.player.onGround()) {
-            hasHitThisFall = true;
+        if (peakReached) {
+            postPeakTicks++;
         }
+
+        lastVelocityY = currentVelY;
+
+        if (!peakReached || postPeakTicks < ATTACK_DELAY_TICKS) return;
+
+        // === ИСПРАВЛЕННЫЙ ПОРЯДОК ПАКЕТОВ ДЛЯ 26.3 ===
+        // 1. ATTACK (INTERACT)
+        mc.interactionManager.attack(mc.player, target);
+
+        // 2. ANIMATION (взмах) — ПРАВИЛЬНЫЙ ВЫЗОВ ДЛЯ 26.3
+        //    Используем SwingAnimation.WHACK (обычный удар).
+        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.WHACK);
+
+        attackedThisJump = true;
+        peakReached = false;
+        postPeakTicks = 0;
+    }
+
+    private static boolean isValidTarget(LivingEntity entity) {
+        if (entity == null || entity.isDeadOrDying() || !entity.isAlive() || entity == mc.player) return false;
+        if (entity instanceof ArmorStand) return false;
+
+        // Проверка AntiBot (если у тебя есть такой менеджер — раскомментируй и адаптируй)
+        // if (Manager.FUNCTION_MANAGER.antiBot.check(entity)) return false;
+
+        if (entity instanceof Player) {
+            if (!targetPlayers) return false;
+            if (ignoreFriends && FriendSyncManager.isFriend(entity.getName().getString())) return false;
+        } else if (entity instanceof Villager && !targetVillagers) {
+            return false;
+        } else if (entity instanceof Monster && !targetMonsters) {
+            return false;
+        } else if (entity instanceof Animal && !targetMobs) {
+            return false;
+        }
+
+        return !entity.hasEffect(MobEffects.INVISIBILITY) || mc.player.canSee(entity);
     }
 }
