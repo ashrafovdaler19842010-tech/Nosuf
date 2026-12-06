@@ -19,6 +19,11 @@ import net.minecraft.world.phys.EntityHitResult;
 
 public class TemplateModClient implements ClientModInitializer {
     
+    // 1. В 26.3 категория — это зарегистрированный объект KeyMapping.Category.
+    private static final KeyMapping.Category NOSUF_CATEGORY = KeyMapping.Category.register(
+        Identifier.fromNamespaceAndPath("nosuf", "main")
+    );
+
     public static KeyMapping TRIGGER_BOT_KEY;
     private static boolean wasMiddleDown = false;
 
@@ -30,13 +35,12 @@ public class TemplateModClient implements ClientModInitializer {
             Registry.register(BuiltInRegistries.SOUND_EVENT, id, SoundEvent.createVariableRangeEvent(id));
         }
 
-        // Регистрируем KeyMapping для бинда.
-        // В 26.3 InputConstants.Type.KEYSYM переименован в KEYBOARD.
+        // 2. Передаём объект NOSUF_CATEGORY вместо строки.
         TRIGGER_BOT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.nosuf.triggerbot",
-            InputConstants.Type.KEYBOARD,
+            InputConstants.Type.KEYBOARD, // KEYSYM переименован в KEYBOARD
             InputConstants.UNKNOWN.getValue(),
-            "category.nosuf"
+            NOSUF_CATEGORY
         ));
 
         HudRenderer.register();
@@ -44,7 +48,6 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) return;
 
-            // Проверка нажатия бинда
             if (TRIGGER_BOT_KEY.consumeClick()) {
                 TriggerBot.enabled = !TriggerBot.enabled;
                 for (ClickGuiScreen.VisualModule mod : ClickGuiScreen.MODULES) {
@@ -58,9 +61,8 @@ public class TemplateModClient implements ClientModInitializer {
 
             if (client.gui.screen() != null) return;
             
-            // Друзья (средняя кнопка мыши).
-            // В 26.3 у Window метод getWindow() убран, используем getHandle().
-            boolean isMiddleDown = InputConstants.isKeyDown(client.getWindow().getHandle(), InputConstants.MOUSE_BUTTON_MIDDLE);
+            // 3. isKeyDown принимает Window, а не long handle. getWindow() уже возвращает нужный объект.
+            boolean isMiddleDown = InputConstants.isKeyDown(client.getWindow(), InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleDown && !wasMiddleDown) {
                 if (client.hitResult instanceof EntityHitResult entityHit) {
                     Entity target = entityHit.getEntity();
