@@ -861,9 +861,9 @@ public class ClickGuiScreen extends Screen {
         if (outlineColorIndex == 0) return (0xCC << 24) | (getCurrentAccentColor() & 0x00FFFFFF);
         return OUTLINE_COLORS[outlineColorIndex].color;
     }
-}
     @Override
     public void removed() {
         super.removed();
         ConfigManager.save(); // Сохраняем при выходе из GUI
-    }
+}
+   
