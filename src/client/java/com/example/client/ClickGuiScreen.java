@@ -139,7 +139,7 @@ public class ClickGuiScreen extends Screen {
         super.init();
         this.openTimeMs = System.currentTimeMillis();
         this.openColorDropdown = -1;
-        this.listeningModule = null; // Сбрасываем бинд при открытии
+        this.listeningModule = null;
 
         if (savedX < 0 || savedY < 0) {
             savedX = (this.width - BASE_WIDTH * scale) / 2f;
@@ -311,7 +311,6 @@ public class ClickGuiScreen extends Screen {
         int contentX = mirrored ? 0 : SIDEBAR_WIDTH;
         int contentW = BASE_WIDTH - SIDEBAR_WIDTH;
 
-        // Если открыт выпадающий список цветов в Settings — сначала проверяем клик по нему
         if (selectedCategory == Category.SETTINGS && openColorDropdown != -1) {
             int cardX = contentX + 10;
             int cardW = contentW - 20;
@@ -342,7 +341,6 @@ public class ClickGuiScreen extends Screen {
             }
         }
 
-        // Клик по категориям в сайдбаре
         int catY = 48;
         for (Category cat : Category.values()) {
             int itemY = (cat == Category.SETTINGS) ? (BASE_HEIGHT - 32) : catY;
@@ -383,22 +381,18 @@ public class ClickGuiScreen extends Screen {
                 int cardX = contentX + 10;
                 int cardW = contentW - 20;
                 
-                // --- Обработка кликов ---
                 if (isInside(lx, ly, cardX, modY, cardW, 38)) {
-                    // Клик по кнопке бинда [...]
                     if (isInside(lx, ly, cardX + cardW - 25, modY + 11, 20, 16)) {
                         listeningModule = mod;
                         playGuiSound();
                         return true;
                     }
-                    // Клик по чекбоксу
                     if (isInside(lx, ly, cardX + 10, modY + 13, 12, 12)) {
                         mod.enabled = !mod.enabled;
                         if (mod.name.equals("KillAura")) KillAuraModule.enabled = mod.enabled;
                         playGuiSound();
                         return true;
                     }
-                    // Клик по остальной карточке (раскрыть/скрыть)
                     mod.expanded = !mod.expanded;
                     playGuiSound();
                     return true;
@@ -406,77 +400,48 @@ public class ClickGuiScreen extends Screen {
                 
                 modY += 44;
 
-                // --- Клики по поднастройкам ---
+                // --- НОВЫЕ НАСТРОЙКИ KILLAURA ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     if (mod.name.equals("KillAura")) {
-                        // 1. Range Attack
+                        // 1. Rotation Mode
                         if (isInside(lx, ly, cardX + 10, subY + 5, 200, 15)) { 
-                            KillAuraModule.rangeAttack = (KillAuraModule.rangeAttack % 6) + 1; 
+                            KillAuraModule.componentMode = (KillAuraModule.componentMode + 1) % 14; 
                             playGuiSound(); return true; 
                         }
-                        // 2. Aim Range
-                        if (isInside(lx, ly, cardX + 10, subY + 20, 200, 15)) { 
-                            KillAuraModule.aimRange = Math.min(6.0f, KillAuraModule.aimRange + 0.5f);
-                            if (KillAuraModule.aimRange > 6.0f) KillAuraModule.aimRange = 3.0f;
+                        // 2. Only Crits
+                        if (isInside(lx, ly, cardX + 10, subY + 25, 200, 15)) { 
+                            KillAuraModule.onlyCrits = !KillAuraModule.onlyCrits; 
                             playGuiSound(); return true; 
                         }
-                        // 3. Only Sword
-                        if (isInside(lx, ly, cardX + 10, subY + 35, 200, 15)) { 
-                            KillAuraModule.onlySword = !KillAuraModule.onlySword; 
+                        // 3. Sprint Reset
+                        if (isInside(lx, ly, cardX + 10, subY + 45, 200, 15)) { 
+                            KillAuraModule.useSprintReset = !KillAuraModule.useSprintReset; 
                             playGuiSound(); return true; 
                         }
-                        // 4. Only Criticals
-                        if (isInside(lx, ly, cardX + 10, subY + 50, 200, 15)) { 
-                            KillAuraModule.onlyCriticals = !KillAuraModule.onlyCriticals; 
-                            playGuiSound(); return true; 
-                        }
-                        // 5. No Container
+                        // 4. Multipoints
                         if (isInside(lx, ly, cardX + 10, subY + 65, 200, 15)) { 
-                            KillAuraModule.noContainer = !KillAuraModule.noContainer; 
+                            KillAuraModule.multipointEnabled = !KillAuraModule.multipointEnabled; 
                             playGuiSound(); return true; 
                         }
-                        // 6. No Friend
-                        if (isInside(lx, ly, cardX + 10, subY + 80, 200, 15)) { 
-                            KillAuraModule.noFriend = !KillAuraModule.noFriend; 
+                        // 5. Attack Range
+                        if (isInside(lx, ly, cardX + 10, subY + 85, 200, 15)) { 
+                            KillAuraModule.attackRange = (KillAuraModule.attackRange >= 6.0f) ? 3.0f : KillAuraModule.attackRange + 0.5f; 
                             playGuiSound(); return true; 
                         }
-                        // 7. Fall Delay
-                        if (isInside(lx, ly, cardX + 10, subY + 95, 200, 15)) { 
-                            KillAuraModule.fallDelay = Math.min(1.0f, KillAuraModule.fallDelay + 0.1f);
-                            if (KillAuraModule.fallDelay > 1.0f) KillAuraModule.fallDelay = 0.0f;
-                            playGuiSound(); return true; 
-                        }
-                        // 8. Attack Random
-                        if (isInside(lx, ly, cardX + 10, subY + 110, 200, 15)) { 
-                            KillAuraModule.attackRandom = Math.min(5.0f, KillAuraModule.attackRandom + 0.1f);
-                            if (KillAuraModule.attackRandom > 5.0f) KillAuraModule.attackRandom = 0.0f;
-                            playGuiSound(); return true; 
-                        }
-                        // 9. Fall One Hit
-                        if (isInside(lx, ly, cardX + 10, subY + 125, 200, 15)) { 
-                            KillAuraModule.fallOneHit = !KillAuraModule.fallOneHit; 
-                            playGuiSound(); return true; 
-                        }
-                        // 10. Sprint Reset
-                        if (isInside(lx, ly, cardX + 10, subY + 140, 200, 15)) { 
-                            KillAuraModule.sprintReset = !KillAuraModule.sprintReset; 
-                            playGuiSound(); return true; 
-                        }
-                        // 11. Sprint Reset Random
-                        if (isInside(lx, ly, cardX + 10, subY + 155, 200, 15)) { 
-                            KillAuraModule.sprintResetRandom = (KillAuraModule.sprintResetRandom % 15) + 1; 
+                        // 6. Aim Range
+                        if (isInside(lx, ly, cardX + 10, subY + 105, 200, 15)) { 
+                            KillAuraModule.preRange = (KillAuraModule.preRange >= 3.0f) ? 0.0f : KillAuraModule.preRange + 0.5f; 
                             playGuiSound(); return true; 
                         }
                     }
-                    modY += 170; // Увеличиваем высоту для новых настроек
+                    modY += 150; 
                 }
             }
         } else {
             int cardX = contentX + 10;
             int cardW = contentW - 20;
 
-            // 1. Выбор шрифта
             int fontY = 44;
             int fBtnW = (cardW - 20 - 16) / 5;
             for (int i = 0; i < FONT_PRESETS.length; i++) {
@@ -496,7 +461,6 @@ public class ClickGuiScreen extends Screen {
                 }
             }
 
-            // 2. 4 кнопки цветов
             int themeY = 104;
             int colW = (cardW - 20 - 6) / 2;
             for (int slot = 0; slot < 4; slot++) {
@@ -511,7 +475,6 @@ public class ClickGuiScreen extends Screen {
                 }
             }
 
-            // 3. Масштаб меню
             int scaleY = 178;
             if (isInside(lx, ly, cardX + cardW - 76, scaleY + 6, 20, 17)) {
                 scale = Math.max(0.7f, Math.round((scale - 0.1f) * 10f) / 10f);
@@ -530,7 +493,6 @@ public class ClickGuiScreen extends Screen {
                 return true;
             }
 
-            // 4. GUI Sound
             int soundY = 214;
             if (isInside(lx, ly, cardX + cardW - 46, soundY + 5, 36, 15)) {
                 guiSoundEnabled = !guiSoundEnabled;
@@ -592,7 +554,6 @@ public class ClickGuiScreen extends Screen {
         g.pose().translate(guiX, animY);
         g.pose().scale(scale, scale);
 
-        // Основной фон окна и полная скруглённая обводка
         drawFastRoundedRect(g, 0, 0, BASE_WIDTH, BASE_HEIGHT, 9, bgMain);
         drawFullRoundedOutline(g, 0, 0, BASE_WIDTH, BASE_HEIGHT, 9, outline);
 
@@ -668,7 +629,6 @@ public class ClickGuiScreen extends Screen {
                     drawFullRoundedOutline(g, cardX, modY, cardW, cardH, 7, outline);
                 }
 
-                // --- Квадратик чекбокса и кнопка бинда ---
                 drawFastRoundedRect(g, cardX + 10, modY + 13, 12, 12, 3, mod.enabled ? accent : 0xFF333333);
                 if (mod.enabled) g.fill(cardX + 13, modY + 16, cardX + 19, modY + 22, 0xFF000000);
 
@@ -677,7 +637,6 @@ public class ClickGuiScreen extends Screen {
                 drawStyledText(g, diamond + mod.name, cardX + 28, modY + 8, titleColor);
                 drawStyledText(g, mod.description, cardX + 28, modY + 21, 0xFF9CA3AF);
 
-                // Кнопка бинда
                 int bindBtnX = cardX + cardW - 25;
                 drawFastRoundedRect(g, bindBtnX, modY + 11, 20, 16, 4, listeningModule == mod ? accent : brighten(cardBg, 15));
                 String bindText = mod.boundKey == -1 ? "..." : String.valueOf(mod.boundKey);
@@ -685,27 +644,27 @@ public class ClickGuiScreen extends Screen {
 
                 modY += 44;
 
-                // --- Отрисовка поднастроек ---
                 if (mod.expanded) {
                     int subY = modY - 5;
                     int subBg = brighten(cardBg, 3);
-                    int subHeight = mod.name.equals("KillAura") ? 170 : 75;
+                    int subHeight = mod.name.equals("KillAura") ? 150 : 75;
                     
                     drawFastRoundedRect(g, cardX + 10, subY, cardW - 20, subHeight, 5, subBg);
                     drawFullRoundedOutline(g, cardX + 10, subY, cardW - 20, subHeight, 5, 0x33FFFFFF);
 
                     if (mod.name.equals("KillAura")) {
-                        drawStyledText(g, "Range Attack: " + KillAuraModule.rangeAttack, cardX + 15, subY + 5, 0xFFFFFFFF);
-                        drawStyledText(g, "Aim Range: " + String.format("%.1f", KillAuraModule.aimRange), cardX + 15, subY + 20, 0xFFFFFFFF);
-                        drawStyledText(g, "Only Sword: " + (KillAuraModule.onlySword ? "ON" : "OFF"), cardX + 15, subY + 35, KillAuraModule.onlySword ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Only Criticals: " + (KillAuraModule.onlyCriticals ? "ON" : "OFF"), cardX + 15, subY + 50, KillAuraModule.onlyCriticals ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "No Container: " + (KillAuraModule.noContainer ? "ON" : "OFF"), cardX + 15, subY + 65, KillAuraModule.noContainer ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "No Friend: " + (KillAuraModule.noFriend ? "ON" : "OFF"), cardX + 15, subY + 80, KillAuraModule.noFriend ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Fall Delay: " + String.format("%.1f", KillAuraModule.fallDelay), cardX + 15, subY + 95, 0xFFFFFFFF);
-                        drawStyledText(g, "Attack Random: " + String.format("%.1f", KillAuraModule.attackRandom), cardX + 15, subY + 110, 0xFFFFFFFF);
-                        drawStyledText(g, "Fall One Hit: " + (KillAuraModule.fallOneHit ? "ON" : "OFF"), cardX + 15, subY + 125, KillAuraModule.fallOneHit ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Sprint Reset: " + (KillAuraModule.sprintReset ? "ON" : "OFF"), cardX + 15, subY + 140, KillAuraModule.sprintReset ? accent : 0xFFA1A1AA);
-                        drawStyledText(g, "Sprint Random: " + KillAuraModule.sprintResetRandom + "ms", cardX + 15, subY + 155, 0xFFFFFFFF);
+                        String modeStr = switch (KillAuraModule.componentMode) {
+                            case 0 -> "Smooth"; case 1 -> "Snap"; case 2 -> "Legit"; case 3 -> "FunTime";
+                            case 4 -> "FunTime Test"; case 5 -> "FunTimeSmooth"; case 6 -> "HolyWorld"; case 7 -> "SpookyTime";
+                            case 8 -> "ReallyWorld"; case 9 -> "Grim"; case 10 -> "Grim 2"; case 11 -> "Vulcan"; case 12 -> "HvH";
+                            case 13 -> "FunSkyHvH"; default -> "Unknown";
+                        };
+                        drawStyledText(g, "Rotation: " + modeStr, cardX + 15, subY + 5, 0xFFFFFFFF);
+                        drawStyledText(g, "Only Crits: " + (KillAuraModule.onlyCrits ? "ON" : "OFF"), cardX + 15, subY + 25, KillAuraModule.onlyCrits ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Sprint Reset: " + (KillAuraModule.useSprintReset ? "ON" : "OFF"), cardX + 15, subY + 45, KillAuraModule.useSprintReset ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Multipoints: " + (KillAuraModule.multipointEnabled ? "ON" : "OFF"), cardX + 15, subY + 65, KillAuraModule.multipointEnabled ? accent : 0xFFA1A1AA);
+                        drawStyledText(g, "Attack Range: " + KillAuraModule.attackRange, cardX + 15, subY + 85, 0xFFFFFFFF);
+                        drawStyledText(g, "Aim Range: " + KillAuraModule.preRange, cardX + 15, subY + 105, 0xFFFFFFFF);
                     } else {
                         drawStyledText(g, "Нет доступных настроек.", cardX + 15, subY + 10, 0xFFA1A1AA);
                     }
@@ -719,7 +678,6 @@ public class ClickGuiScreen extends Screen {
             int cardX = contentX + 10;
             int cardW = contentW - 20;
 
-            // 1. Блок шрифтов
             int fontY = 44;
             drawFastRoundedRect(g, cardX, fontY, cardW, 55, 7, cardBg);
             drawStyledText(g, "Шрифт: " + FONT_PRESETS[fontStyleIndex].name, cardX + 10, fontY + 5, 0xFFE4E4E7);
@@ -739,7 +697,6 @@ public class ClickGuiScreen extends Screen {
                 drawStyledText(g, shortName, bx + 4, by + 4, sel ? accent : 0xFFA1A1AA);
             }
 
-            // 2. Блок 4-компонентной цветовой темы с выпадающими списками
             int themeY = 104;
             drawFastRoundedRect(g, cardX, themeY, cardW, 69, 7, cardBg);
             drawStyledText(g, "Цветовая палитра (нажми на квадрат)", cardX + 10, themeY + 6, 0xFFE4E4E7);
@@ -766,7 +723,6 @@ public class ClickGuiScreen extends Screen {
                 drawFullRoundedOutline(g, sqX, sqY, 12, 12, 3, 0x66FFFFFF);
             }
 
-            // 3. Масштаб меню
             int scaleY = 178;
             drawFastRoundedRect(g, cardX, scaleY, cardW, 30, 7, cardBg);
             drawStyledText(g, "Масштаб меню", cardX + 10, scaleY + 11, 0xFFE4E4E7);
@@ -776,7 +732,6 @@ public class ClickGuiScreen extends Screen {
             drawFastRoundedRect(g, cardX + cardW - 30, scaleY + 6, 20, 17, 4, brighten(cardBg, 10));
             drawStyledText(g, "+", cardX + cardW - 23, scaleY + 11, 0xFFFFFFFF);
 
-            // 4. GUI Sound
             int soundY = 214;
             drawFastRoundedRect(g, cardX, soundY, cardW, 47, 7, cardBg);
             drawStyledText(g, "GUI Sound", cardX + 10, soundY + 8, 0xFFE4E4E7);
@@ -794,7 +749,6 @@ public class ClickGuiScreen extends Screen {
                 String sLabel = SOUND_PRESETS[i].name.equals("Soft Click") ? "Soft" : SOUND_PRESETS[i].name;
                 drawStyledText(g, sLabel, sbx + 5, soundY + 29, sel ? accent : 0xFFA1A1AA);
             }
-            // Отрисовка открытого выпадающего списка цветов поверх всех карточек
             if (openColorDropdown != -1) {
                 ColorOption[] palette = getPaletteForSlot(openColorDropdown);
                 int col = openColorDropdown % 2;
@@ -838,7 +792,6 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        // --- Обработка нажатия клавиши для бинда ---
         if (listeningModule != null) {
             if (event.key() == InputConstants.KEY_ESCAPE) {
                 listeningModule.boundKey = -1;
@@ -962,7 +915,6 @@ public class ClickGuiScreen extends Screen {
         public final Category category;
         public boolean enabled;
         
-        // --- Поля для биндов и поднастроек ---
         public int boundKey = -1;
         public boolean expanded = false;
 
@@ -978,7 +930,6 @@ public class ClickGuiScreen extends Screen {
     private record FontPreset(String name, float scale, boolean bold, boolean shadow) {}
     private record SoundPreset(String name, String soundId, float pitch) {}
 
-    // --- Возвращаем методы, которые нужны для HudRenderer и HudEditScreen ---
     public static boolean isModuleEnabled(String name) {
         for (VisualModule mod : MODULES) {
             if (mod.name.equals(name)) return mod.enabled;
