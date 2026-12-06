@@ -1,5 +1,6 @@
 package com.example.client;
 
+import com.example.client.modules.AimBot;
 import com.example.client.modules.ConditionChecker;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -18,6 +19,7 @@ public class ConfigManager {
         try (FileReader reader = new FileReader(CONFIG_FILE)) {
             ConfigData data = GSON.fromJson(reader, ConfigData.class);
             if (data != null) {
+                // TriggerBot
                 ConditionChecker.enabled = data.enabled;
                 ConditionChecker.onlyCrits = data.onlyCrits;
                 ConditionChecker.onlySword = data.onlySword;
@@ -26,15 +28,30 @@ public class ConfigManager {
                 ConditionChecker.ignoreFriends = data.ignoreFriends;
                 ConditionChecker.minCooldown = data.minCooldown;
                 ConditionChecker.maxCooldown = data.maxCooldown;
+
+                // AimBot
+                AimBot.enabled = data.aimEnabled;
+                AimBot.range = data.aimRange;
+                AimBot.fov = data.aimFov;
+                AimBot.onlySword = data.aimOnlySword;
+                AimBot.onlyX = data.aimOnlyX;
+                AimBot.smooth = data.aimSmooth;
+                AimBot.speed = data.aimSpeed;
+                AimBot.aimHeight = data.aimHeight;
+                AimBot.beforeHitbox = data.aimBeforeHitbox;
+                AimBot.useInOut = data.aimUseInOut;
+                AimBot.inBoost = data.aimInBoost;
+                AimBot.outDamp = data.aimOutDamp;
             }
         } catch (Exception e) {
-            // Тихо игнорируем ошибки, чтобы не спамить в логи
+            // Тихо игнорируем
         }
     }
 
     public static void save() {
         try {
             ConfigData data = new ConfigData();
+            // TriggerBot
             data.enabled = ConditionChecker.enabled;
             data.onlyCrits = ConditionChecker.onlyCrits;
             data.onlySword = ConditionChecker.onlySword;
@@ -43,6 +60,20 @@ public class ConfigManager {
             data.ignoreFriends = ConditionChecker.ignoreFriends;
             data.minCooldown = ConditionChecker.minCooldown;
             data.maxCooldown = ConditionChecker.maxCooldown;
+
+            // AimBot
+            data.aimEnabled = AimBot.enabled;
+            data.aimRange = AimBot.range;
+            data.aimFov = AimBot.fov;
+            data.aimOnlySword = AimBot.onlySword;
+            data.aimOnlyX = AimBot.onlyX;
+            data.aimSmooth = AimBot.smooth;
+            data.aimSpeed = AimBot.speed;
+            data.aimHeight = AimBot.aimHeight;
+            data.aimBeforeHitbox = AimBot.beforeHitbox;
+            data.aimUseInOut = AimBot.useInOut;
+            data.aimInBoost = AimBot.inBoost;
+            data.aimOutDamp = AimBot.outDamp;
 
             if (!CONFIG_FILE.getParentFile().exists()) CONFIG_FILE.getParentFile().mkdirs();
             try (FileWriter writer = new FileWriter(CONFIG_FILE)) {
@@ -62,5 +93,18 @@ public class ConfigManager {
         boolean ignoreFriends = true;
         int minCooldown = 70;
         int maxCooldown = 85;
+
+        boolean aimEnabled = false;
+        double aimRange = 4.0;
+        double aimFov = 90.0;
+        boolean aimOnlySword = true;
+        boolean aimOnlyX = false;
+        boolean aimSmooth = true;
+        double aimSpeed = 0.35;
+        double aimHeight = 0.85;
+        boolean aimBeforeHitbox = true;
+        boolean aimUseInOut = true;
+        double aimInBoost = 1.8;
+        double aimOutDamp = 0.55;
     }
 }
