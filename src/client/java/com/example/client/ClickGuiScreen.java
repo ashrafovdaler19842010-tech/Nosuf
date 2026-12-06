@@ -862,3 +862,8 @@ public class ClickGuiScreen extends Screen {
         return OUTLINE_COLORS[outlineColorIndex].color;
     }
 }
+    @Override
+    public void removed() {
+        super.removed();
+        ConfigManager.save(); // Сохраняем при выходе из GUI
+    }
