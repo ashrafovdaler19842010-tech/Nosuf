@@ -2,6 +2,7 @@ package com.example.client.mixin;
 
 import com.example.client.KillAuraModule;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,8 +17,8 @@ public abstract class CameraMixin {
 
     @Inject(method = "update", at = @At("TAIL"))
     public void update(CallbackInfo ci) {
-        if (KillAuraModule.freeLookEnabled) {
-            // Подменяем углы ванильной камеры на наши свободные
+        // Применяем поворот камеры только если Аура и Free Look активны, и мы в игре
+        if (KillAuraModule.freeLookEnabled && KillAuraModule.enabled && Minecraft.getInstance().screen == null) {
             this.setRotation(KillAuraModule.freeLookYaw, KillAuraModule.freeLookPitch);
         }
     }
