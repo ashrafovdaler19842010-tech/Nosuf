@@ -15,7 +15,7 @@ public class MouseHandlerMixin {
     @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
     private void onMouseMoved(long window, double x, double y, CallbackInfo ci) {
         // Работает только если Free Look включен, Аура включена и меню закрыто
-        if (KillAuraModule.freeLookEnabled && KillAuraModule.enabled && Minecraft.getInstance().screen == null) {
+        if (KillAuraModule.freeLookEnabled && KillAuraModule.enabled && Minecraft.getInstance().gui.screen() == null) {
             float f = (float) x * 0.15F;
             float g = (float) y * 0.15F;
 
