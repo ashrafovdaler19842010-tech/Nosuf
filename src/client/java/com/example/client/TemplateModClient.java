@@ -3,7 +3,6 @@ package com.example.client;
 import com.example.client.config.AuraConfig;
 import com.example.client.modules.TargetManager;
 import com.example.client.util.ChatCommandHandler;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
@@ -42,6 +41,7 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
+            // Включение/выключение ауры (теперь использует бинд корректно)
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
@@ -53,8 +53,8 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
-            // Исправлено: убираем windowHandle, передаём только код кнопки мыши
-            boolean isMiddleClick = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
+            // ИСПРАВЛЕНО: Используем mouseHandler для средней кнопки мыши
+            boolean isMiddleClick = client.mouseHandler.isMiddlePressed();
             if (isMiddleClick && !wasMiddleClickPressed) {
                 if (client.crosshairPickEntity instanceof Player player) {
                     String name = player.getName().getString();
