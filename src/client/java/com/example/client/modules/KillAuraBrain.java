@@ -2,6 +2,7 @@ package com.example.client.modules;
 
 import com.example.client.config.AuraConfig;
 import com.example.client.util.CombatUtil;
+import com.example.client.rotation.RotationManager; // <-- ДОБАВЛЕН ИМПОРТ
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -81,7 +82,7 @@ public class KillAuraBrain {
         Vec3 lookVec = mc.player.getViewVector(1.0f);
         Vec3 toTarget = targetPos.subtract(eyePos).normalize();
         
-        // Строгий угол (почти идеально смотрим), чтобы кликер не промахивался
+        // Строгий угол, чтобы кликер не бил по воздуху
         return lookVec.dot(toTarget) > 0.98; 
     }
 
