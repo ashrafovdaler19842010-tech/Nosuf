@@ -6,7 +6,6 @@ import com.example.client.util.ChatCommandHandler;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -33,13 +32,6 @@ public class TemplateModClient implements ClientModInitializer {
                 return false;
             }
             return true;
-        });
-
-        EntityRenderEvents.RENDER_LABEL.register((entity, text, matrices, vertexConsumers, light) -> {
-            if (entity instanceof Player player && AuraConfig.isFriend(player.getName().getString())) {
-                return Component.literal("§a" + player.getName().getString());
-            }
-            return text;
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
