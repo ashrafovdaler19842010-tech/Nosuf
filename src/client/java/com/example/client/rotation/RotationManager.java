@@ -26,24 +26,27 @@ public class RotationManager {
         float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
         float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
 
-        // --- YAW (горизонталь) ---
+        // Фактор дистанции (0 - вплотную, 1 - далеко)
+        float distFactor = (float) Mth.clamp((dist - 1.0) / 3.0, 0.0, 1.0);
+
+        // --- YAW ---
         float yawDiff = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float absYawDiff = Math.abs(yawDiff);
+        float angleFactorY = Mth.clamp(absYawDiff / 90.0f, 0.0f, 1.0f);
         
-        // Плавный переход от 0.35 до 0.9 без резких скачков
-        float yawSpeed = 0.35f + (absYawDiff / 180.0f) * 0.55f;
-        yawSpeed = Mth.clamp(yawSpeed, 0.35f, 0.9f);
-        yawSpeed += (Math.random() - 0.5) * 0.02f; 
+        // От 0.15 (медленно) до 0.75 (быстро, но не снэп)
+        float yawSpeed = 0.15f + 0.6f * Math.max(distFactor, angleFactorY);
+        yawSpeed += (Math.random() - 0.5) * 0.02f;
         
         float newYaw = mc.player.getYRot() + (yawDiff * yawSpeed);
 
-        // --- PITCH (вертикаль) ---
+        // --- PITCH ---
         float pitchDiff = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
         float absPitchDiff = Math.abs(pitchDiff);
+        float angleFactorP = Mth.clamp(absPitchDiff / 45.0f, 0.0f, 1.0f);
         
-        // По Y ускоренно (от 0.45 до 0.95), чтобы успевать за резкими движениями
-        float pitchSpeed = 0.45f + (absPitchDiff / 90.0f) * 0.5f;
-        pitchSpeed = Mth.clamp(pitchSpeed, 0.45f, 0.95f);
+        // От 0.2 до 0.85
+        float pitchSpeed = 0.2f + 0.65f * Math.max(distFactor, angleFactorP);
         pitchSpeed += (Math.random() - 0.5) * 0.02f;
         
         float newPitch = mc.player.getXRot() + (pitchDiff * pitchSpeed);
