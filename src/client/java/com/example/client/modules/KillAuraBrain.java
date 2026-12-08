@@ -13,14 +13,13 @@ public class KillAuraBrain {
     private static boolean critUsedThisJump = false;
     private static boolean isKnockedBack = false;
     private static boolean wasMovingUp = false;
-    private static long landedTime = 0;
+    private static long lastWaterAttackTime = 0;
 
     public static void tick() {
         shouldClick = false;
         Minecraft mc = Minecraft.getInstance();
         
         if (mc.player == null || !AuraConfig.enabled) return;
-        if (!CombatUtil.isHoldingSword()) return;
 
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
@@ -30,7 +29,7 @@ public class KillAuraBrain {
 
         RotationManager.updateRotation();
 
-        // Проверяем, наведен ли прицел на цель
+        // Проверяем, наведен ли прицел (0.93 = мягкий угол, чтобы не бить в воздух)
         if (!isAimedAt(target)) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
@@ -40,10 +39,6 @@ public class KillAuraBrain {
         long currentTime = System.currentTimeMillis();
 
         if (onGround) {
-            // Таймер 500мс запускается только при приземлении
-            if (wasMovingUp && !isKnockedBack) {
-                landedTime = currentTime;
-            }
             critUsedThisJump = false;
         }
 
@@ -53,22 +48,25 @@ public class KillAuraBrain {
 
         if (movingUp) {
             wasMovingUp = true;
-            return; // В воздухе не бьем
+            return; // В воздухе вверх не бьем
         }
 
         boolean canAttack = false;
 
+        // --- ТОЛЬКО КРИТЫ (ПАДЕНИЕ) ---
         if (falling && !isKnockedBack && !inWater) {
-            // 1. КРИТ (в падении) - бьет 1 раз за прыжок
             if (!critUsedThisJump && CombatUtil.isIndicatorReady()) {
                 canAttack = true;
-                critUsedThisJump = true;
+                critUsedThisJump = true; // Строго 1 удар за прыжок
             }
-        } else if ((onGround || inWater) && !isKnockedBack) {
-            // 2. ЗЕМЛЯ/ВОДА - бьет только если прошло 500мс с приземления
-            if (currentTime - landedTime > 500) {
+        } 
+        // --- ВОДА (650-700 мс) ---
+        else if (inWater && !isKnockedBack) {
+            long delay = 650 + (long)(Math.random() * 50);
+            if (currentTime - lastWaterAttackTime >= delay) {
                 if (CombatUtil.isIndicatorReady()) {
                     canAttack = true;
+                    lastWaterAttackTime = currentTime;
                 }
             }
         }
@@ -85,6 +83,8 @@ public class KillAuraBrain {
         Vec3 lookVec = mc.player.getViewVector(1.0f);
         Vec3 toTarget = targetPos.subtract(eyePos).normalize();
         
-        return lookVec.dot(toTarget) > 0.978;
+        // 0.93 (~21 градус). Достаточно мягко, чтобы не ждать идеального пикселя,
+        // но и не позволяет бить в пустоту.
+        return lookVec.dot(toTarget) > 0.93;
     }
 }
