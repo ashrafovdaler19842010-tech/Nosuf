@@ -7,13 +7,13 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier; // <-- ИЗМЕНЕНО: теперь net.minecraft.resources
+import net.minecraft.resources.Identifier;
 
 public class ChatCommandHandler {
 
-    // Создаём категорию через Identifier.of(namespace, path)
+    // Создаём категорию через Identifier.fromNamespaceAndPath
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            Identifier.of("nosuf", "killaura")
+            Identifier.fromNamespaceAndPath("nosuf", "killaura")
     );
 
     public static void init() {
