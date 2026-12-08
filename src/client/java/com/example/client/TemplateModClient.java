@@ -4,12 +4,11 @@ import com.example.client.config.AuraConfig;
 import com.example.client.modules.TargetManager;
 import com.example.client.modules.TriggerBotBrain;
 import com.example.client.modules.TriggerBotClicker;
+import com.example.client.util.ChatCommandHandler;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -22,39 +21,14 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // --- РЕГИСТРАЦИЯ КЛАВИШИ ДЛЯ KILLAURA ---
-        AuraConfig.auraBind = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.killaura.toggle",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_R,
-                "category.killaura"
-        ));
+        // Инициализируем команды и бинд
+        ChatCommandHandler.init();
 
-        // --- ПЕРЕХВАТ ЧАТА ДЛЯ КОМАНД ---
+        // Оставляем старые команды в скобках ( ) для триггер-бота
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             String msg = message.trim();
             Minecraft mc = Minecraft.getInstance();
 
-            // 1. Команда для бинда ауры: aura bind (клавиша)
-            if (msg.toLowerCase().startsWith("aura bind ")) {
-                String keyName = msg.substring("aura bind ".length()).trim().toUpperCase();
-                int keyCode = getKeyCode(keyName);
-                
-                if (keyCode != -1) {
-                    AuraConfig.auraBind.setKey(InputConstants.Type.KEYSYM.getOrCreate(keyCode));
-                    mc.options.save();
-                    if (mc.player != null) {
-                        mc.player.sendSystemMessage(Component.literal("§a[KillAura] Бинд изменён на: " + keyName));
-                    }
-                } else {
-                    if (mc.player != null) {
-                        mc.player.sendSystemMessage(Component.literal("§c[KillAura] Неизвестная клавиша!"));
-                    }
-                }
-                return false;
-            }
-
-            // 2. Старые команды в скобках ( )
             if (msg.startsWith("(") && msg.endsWith(")")) {
                 String cmd = msg.substring(1, msg.length() - 1).trim();
                 String[] args = cmd.split(" ");
@@ -91,11 +65,10 @@ public class TemplateModClient implements ClientModInitializer {
             return true;
         });
 
-        // --- ТИК ОБРАБОТКИ ---
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
-            // 1. ВКЛЮЧЕНИЕ/ВЫКЛЮЧЕНИЕ KILLAURA ПО БИНДУ
+            // Включение/выключение ауры
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
@@ -103,12 +76,11 @@ public class TemplateModClient implements ClientModInitializer {
                 
                 if (!AuraConfig.enabled) {
                     TargetManager.reset();
-                    // Сбрасываем ротацию при выключении
                     com.example.client.rotation.RotationManager.reset();
                 }
             }
 
-            // 2. ДОБАВЛЕНИЕ В ДРУЗЬЯ (СРЕДНЯЯ КНОПКА МЫШИ)
+            // Добавление в друзья (средняя кнопка мыши)
             boolean isMiddleClick = InputConstants.isKeyDown(client.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
             if (isMiddleClick && !wasMiddleClickPressed) {
                 if (client.crosshairPickEntity instanceof Player player) {
@@ -124,7 +96,7 @@ public class TemplateModClient implements ClientModInitializer {
             }
             wasMiddleClickPressed = isMiddleClick;
 
-            // 3. ЛОГИКА СТАРОГО TRIGGERBOTA
+            // Логика триггер-бота
             if (triggerBotKey != -1) {
                 if (InputConstants.isKeyDown(client.getWindow().getWindow(), triggerBotKey)) {
                     TriggerBotBrain.enabled = true;
