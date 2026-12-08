@@ -51,7 +51,9 @@ public class TemplateModClient implements ClientModInitializer {
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
-                client.player.sendSystemMessage(Component.literal("§8[§6KillAura§8] §fСтатус: " + status), true);
+                
+                // ИСПРАВЛЕНО: Используем setOverlayMessage для вывода над хотбаром
+                client.gui.setOverlayMessage(Component.literal("§8[§6KillAura§8] §fСтатус: " + status), false);
                 
                 float pitch = AuraConfig.enabled ? 1.2f : 0.8f;
                 client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, pitch);
