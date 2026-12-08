@@ -10,17 +10,16 @@ public class AuraConfig {
     
     public static List<String> friends = new ArrayList<>();
     
-    // Индикатор атаки (89-93% по умолчанию, меняется командой aura attack)
-    public static float attackMinIndicator = 0.89f;
+    // Индикатор по умолчанию 87-93%
+    public static float attackMinIndicator = 0.87f;
     public static float attackMaxIndicator = 0.93f;
     
     public static boolean onlySword = true;
     
-    // Радиусы
-    public static double targetRange = 4.0; // Наводка
-    public static double attackRange = 3.0; // Удар
+    // Радиусы (наводка 4, удар 3)
+    public static double targetRange = 4.0;
+    public static double attackRange = 3.0;
     
-    // Ротация
     public static float gcdValue = 0.15f;
     public static float noiseStrength = 0.4f;
 
