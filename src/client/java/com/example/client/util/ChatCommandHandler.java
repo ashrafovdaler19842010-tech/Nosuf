@@ -12,13 +12,18 @@ import net.minecraft.sounds.SoundEvents;
 
 public class ChatCommandHandler {
 
+    // Название категории изменено на оптимизатор
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            Identifier.fromNamespaceAndPath("nosuf", "killaura")
+            Identifier.fromNamespaceAndPath("nosuf", "optimizator")
     );
 
     public static void init() {
+        // Кнопка называется key.optimizator.toggle
         AuraConfig.auraBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.killaura.toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, CATEGORY
+                "key.optimizator.toggle",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_R,
+                CATEGORY
         ));
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
@@ -33,7 +38,7 @@ public class ChatCommandHandler {
                     KeyMapping.resetMapping();
                     mc.options.save();
                     if (mc.player != null) {
-                        mc.player.sendSystemMessage(Component.literal("§a[KillAura] Бинд: " + keyName));
+                        mc.player.sendSystemMessage(Component.literal("§a[Optimizator] Бинд: " + keyName));
                         mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, 1.0f);
                     }
                 }
@@ -49,7 +54,7 @@ public class ChatCommandHandler {
                         AuraConfig.attackMinIndicator = Math.max(0, min);
                         AuraConfig.attackMaxIndicator = Math.min(1, max);
                         if (mc.player != null) {
-                            mc.player.sendSystemMessage(Component.literal("§a[KillAura] Индикатор: " + parts[0] + "%-" + parts[1] + "%"));
+                            mc.player.sendSystemMessage(Component.literal("§a[Optimizator] Индикатор: " + parts[0] + "%-" + parts[1] + "%"));
                             mc.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, 1.0f);
                         }
                     }
@@ -57,14 +62,12 @@ public class ChatCommandHandler {
                 return false;
             }
 
-            // Очистка только визуального чата + звук
             if (msg.equalsIgnoreCase("clear log")) {
                 if (mc.gui != null && mc.gui.hud != null) {
                     mc.gui.hud.getChat().clearMessages(true);
                 }
                 if (mc.player != null) {
                     mc.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.5f, 0.5f);
-                    // Никаких sendSystemMessage, чтобы не спамить в чат и логи
                 }
                 return false;
             }
