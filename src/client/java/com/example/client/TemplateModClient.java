@@ -53,7 +53,8 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
-            boolean isMiddleClick = InputConstants.isKeyDown(client.getWindow().handle(), InputConstants.MOUSE_BUTTON_MIDDLE);
+            // Исправлено: убираем windowHandle, передаём только код кнопки мыши
+            boolean isMiddleClick = InputConstants.isKeyDown(InputConstants.MOUSE_BUTTON_MIDDLE);
             if (isMiddleClick && !wasMiddleClickPressed) {
                 if (client.crosshairPickEntity instanceof Player player) {
                     String name = player.getName().getString();
