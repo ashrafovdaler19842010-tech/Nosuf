@@ -8,6 +8,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
 import java.io.File;
@@ -26,6 +27,10 @@ public class AimRecorder {
     private static long lastStepTime = 0;
     private static long recordStartTime = 0;
     private static long lastSoundTime = 0;
+    
+    // Переменные для отслеживания предыдущей разницы углов
+    private static float lastDiffYaw = 0;
+    private static float lastDiffPitch = 0;
     
     private static final long MAX_RECORD_TIME = 10 * 60 * 1000;
     private static final int TARGET_PATTERNS = 50; 
@@ -68,23 +73,36 @@ public class AimRecorder {
             float idealYaw = getIdealYaw(nearestPlayer);
             float idealPitch = getIdealPitch(nearestPlayer);
             
-            // Записываем ОШИБКУ (расстояние от прицела до идеальной точки)
-            float errorYaw = mc.player.getYRot() - idealYaw;
-            float errorPitch = mc.player.getXRot() - idealPitch;
+            float currentDiffYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
+            float currentDiffPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
             if (currentPattern == null) {
-                currentPattern = new AimPattern(errorYaw, errorPitch);
+                currentPattern = new AimPattern(currentDiffYaw, currentDiffPitch);
+                currentPattern.addStep(0, 0); // Первый шаг нулевой
+            } else {
+                // Считаем, сколько процентов от ошибки мы прошли за этот тик
+                float deltaYaw = lastDiffYaw - currentDiffYaw;
+                float deltaPitch = lastDiffPitch - currentDiffPitch;
+                
+                float ratioYaw = (Math.abs(lastDiffYaw) > 0.1f) ? deltaYaw / lastDiffYaw : 0;
+                float ratioPitch = (Math.abs(lastDiffPitch) > 0.1f) ? deltaPitch / lastDiffPitch : 0;
+                
+                // Ограничиваем, чтобы не было резких скачков
+                ratioYaw = Mth.clamp(ratioYaw, 0, 0.95f);
+                ratioPitch = Mth.clamp(ratioPitch, 0, 0.95f);
+                
+                currentPattern.addStep(ratioYaw, ratioPitch);
             }
             
-            currentPattern.addStep(errorYaw, errorPitch);
+            lastDiffYaw = currentDiffYaw;
+            lastDiffPitch = currentDiffPitch;
             lastStepTime = System.currentTimeMillis();
             
         } else {
             if (currentPattern != null) {
                 if (System.currentTimeMillis() - lastStepTime > 2000) {
-                    // Сохраняем только если ты довел прицел до цели (ошибка в конце < 20 градусов)
-                    float finalErrorYaw = currentPattern.steps.get(currentPattern.steps.size() - 1)[0];
-                    if (currentPattern.steps.size() > 5 && Math.abs(finalErrorYaw) < 20.0f) {
+                    // Сохраняем только если довел до цели
+                    if (currentPattern.steps.size() > 5 && Math.abs(lastDiffYaw) < 15.0f) {
                         patterns.add(currentPattern);
                         saveToFile();
                         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f);
@@ -103,14 +121,15 @@ public class AimRecorder {
         lastSoundTime = System.currentTimeMillis();
         currentPattern = null;
         lastAttackTime = 0;
+        lastDiffYaw = 0;
+        lastDiffPitch = 0;
         playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f);
     }
 
     public static void stopRecording() {
         isRecording = false;
         if (currentPattern != null && currentPattern.steps.size() > 5) {
-            float finalErrorYaw = currentPattern.steps.get(currentPattern.steps.size() - 1)[0];
-            if (Math.abs(finalErrorYaw) < 20.0f) {
+            if (Math.abs(lastDiffYaw) < 15.0f) {
                 patterns.add(currentPattern);
                 saveToFile();
             }
@@ -142,7 +161,6 @@ public class AimRecorder {
                     List<AimPattern> loaded = GSON.fromJson(reader, listType);
                     if (loaded != null) {
                         patterns = loaded;
-                        System.out.println("[Neuro] Загружено паттернов: " + patterns.size());
                     }
                 }
             }
