@@ -6,27 +6,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import java.util.Random;
 
 public class RotationManager {
-    private static LivingEntity lastTarget = null;
-    private static long lastTargetChangeTime = 0;
-    private static final Random random = new Random();
-    private static float noiseTime = 0f;
-
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
 
         LivingEntity target = TargetManager.getCurrentTarget();
         if (target == null || !AuraConfig.enabled) return;
-
-        if (target != lastTarget) {
-            lastTarget = target;
-            lastTargetChangeTime = System.currentTimeMillis();
-            return;
-        }
-        if (System.currentTimeMillis() - lastTargetChangeTime < 100) return; // Задержка реакции
 
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
@@ -39,37 +26,28 @@ public class RotationManager {
         float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
         float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
 
-        // --- YAW (Горизонталь) ---
+        // YAW: Плавно, но с жестким лимитом градусов за тик (чтобы не было снэпов)
         float yawDiff = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
-        // Ограничиваем максимальный поворот за тик (30 градусов), чтобы не было снэпов
-        yawDiff = Mth.clamp(yawDiff, -30.0f, 30.0f);
-        float newYaw = mc.player.getYRot() + (yawDiff * 0.7f);
+        float maxYawStep = 35.0f; // Максимум 35 градусов за тик
+        float yawStep = Mth.clamp(yawDiff, -maxYawStep, maxYawStep);
+        float newYaw = mc.player.getYRot() + (yawStep * 0.8f);
 
-        // --- PITCH (Вертикаль) ---
+        // PITCH: Плавная наводка
         float pitchDiff = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
-        // Если мы вплотную (внутри хитбокса), сильно замедляем вертикальную наводку
-        float pitchSpeed = (dist < 1.5) ? 0.1f : 0.5f;
+        // Если мы вплотную, сильно замедляем вертикальную наводку
+        float pitchSpeed = (dist < 1.8) ? 0.15f : 0.6f; 
         float newPitch = mc.player.getXRot() + (pitchDiff * pitchSpeed);
 
-        // Шум + GCD Фикс
-        noiseTime += 0.1f;
-        float jitter = (float) (Math.sin(noiseTime) * AuraConfig.noiseStrength);
-        newYaw = applyGcd(newYaw + jitter, AuraConfig.gcdValue);
-        newPitch = Mth.clamp(newPitch + (jitter * 0.5f), -90.0f, 90.0f);
-        newPitch = applyGcd(newPitch, AuraConfig.gcdValue);
+        // GCD-фикс (обход античитов)
+        float gcd = AuraConfig.gcdValue;
+        newYaw = Math.round(newYaw / gcd) * gcd;
+        newPitch = Math.round(newPitch / gcd) * gcd;
 
         mc.player.setYRot(newYaw);
-        mc.player.setXRot(newPitch);
+        mc.player.setXRot(Mth.clamp(newPitch, -90.0f, 90.0f));
         mc.player.yBodyRot = newYaw;
         mc.player.yHeadRot = newYaw;
     }
 
-    private static float applyGcd(float angle, float gcd) {
-        return Math.round(angle / gcd) * gcd;
-    }
-
-    public static void reset() {
-        lastTarget = null;
-        lastTargetChangeTime = 0;
-    }
+    public static void reset() {}
 }
