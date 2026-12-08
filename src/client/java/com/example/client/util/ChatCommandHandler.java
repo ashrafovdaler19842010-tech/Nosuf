@@ -8,7 +8,6 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-
 import java.io.RandomAccessFile;
 
 public class ChatCommandHandler {
@@ -29,45 +28,46 @@ public class ChatCommandHandler {
             String msg = message.trim();
             Minecraft mc = Minecraft.getInstance();
 
-            // 1. Команда: aura bind <клавиша>
             if (msg.toLowerCase().startsWith("aura bind ")) {
                 String keyName = msg.substring("aura bind ".length()).trim().toUpperCase();
                 int keyCode = getKeyCode(keyName);
-
                 if (keyCode != -1) {
                     AuraConfig.auraBind.setKey(InputConstants.Type.KEYBOARD.getOrCreate(keyCode));
                     KeyMapping.resetMapping();
                     mc.options.save();
-                    
-                    if (mc.player != null) {
-                        mc.player.sendSystemMessage(Component.literal("§a[KillAura] Бинд изменён на: " + keyName));
-                    }
-                } else if (mc.player != null) {
-                    mc.player.sendSystemMessage(Component.literal("§c[KillAura] Неизвестная клавиша!"));
+                    if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[KillAura] Бинд: " + keyName));
                 }
                 return false;
             }
 
-            // 2. Команда: clear log
+            // Команда настройки индикатора (aura attack 79-95)
+            if (msg.toLowerCase().startsWith("aura attack ")) {
+                try {
+                    String[] parts = msg.substring("aura attack ".length()).trim().split("-");
+                    if (parts.length == 2) {
+                        float min = Float.parseFloat(parts[0]) / 100f;
+                        float max = Float.parseFloat(parts[1]) / 100f;
+                        AuraConfig.attackMinIndicator = Math.max(0, min);
+                        AuraConfig.attackMaxIndicator = Math.min(1, max);
+                        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[KillAura] Индикатор: " + parts[0] + "%-" + parts[1] + "%"));
+                    }
+                } catch (Exception ignored) {}
+                return false;
+            }
+
             if (msg.equalsIgnoreCase("clear log")) {
-                // Очищаем визуальный чат (путь 26.3: gui.hud.getChat())
                 if (mc.gui != null && mc.gui.hud != null) {
                     mc.gui.hud.getChat().clearMessages(true);
                 }
-
-                // Принудительная очистка файла latest.log (так как игра держит его открытым)
                 try {
                     java.io.File logFile = new java.io.File(mc.gameDirectory, "logs/latest.log");
                     if (logFile.exists()) {
                         try (RandomAccessFile raf = new RandomAccessFile(logFile, "rw")) {
-                            raf.setLength(0); // Обрезаем файл до нулевого размера
+                            raf.setLength(0);
                         }
                     }
                 } catch (Exception ignored) {}
-
-                if (mc.player != null) {
-                    mc.player.sendSystemMessage(Component.literal("§a[KillAura] Чат и latest.log очищены."));
-                }
+                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[KillAura] Чат и логи очищены."));
                 return false;
             }
 
