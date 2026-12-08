@@ -2,6 +2,7 @@ package com.example.client;
 
 import com.example.client.config.AuraConfig;
 import com.example.client.modules.TargetManager;
+import com.example.client.rotation.AimRecorder;
 import com.example.client.rotation.NeuroRotation;
 import com.example.client.util.ChatCommandHandler;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,6 +18,7 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        AimRecorder.init(); // Загружаем паттерны из файла при старте!
         ChatCommandHandler.init();
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
@@ -38,23 +40,22 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
-            // 1. Переключение ауры + звук и сообщение над хотбаром
+            // Вызов тика записи
+            AimRecorder.tick();
+
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
-                
                 client.gui.hud.setOverlayMessage(Component.literal("§8[§6Optimizer§8] §fСтатус: " + status), false);
-                
                 float pitch = AuraConfig.enabled ? 1.2f : 0.8f;
                 client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, pitch);
 
                 if (!AuraConfig.enabled) {
                     TargetManager.reset();
-                    NeuroRotation.reset(); // Сброс нейро-ротации при выключении
+                    NeuroRotation.reset();
                 }
             }
 
-            // 2. Добавление друга на СКМ (Средняя кнопка мыши) + звук
             boolean isMiddleClick = client.mouseHandler.isMiddlePressed();
             if (isMiddleClick && !wasMiddleClickPressed) {
                 if (client.crosshairPickEntity instanceof Player player) {
