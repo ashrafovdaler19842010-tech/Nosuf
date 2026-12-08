@@ -27,7 +27,7 @@ public class KillAuraBrain {
 
         RotationManager.updateRotation();
 
-        // УЛЬТРА-ПРОВЕРКА: Прицел должен физически смотреть на игрока, чтобы не бить в пустоту
+        // Прицел должен смотреть на игрока, чтобы не бить в пустоту
         if (mc.crosshairPickEntity != target) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
