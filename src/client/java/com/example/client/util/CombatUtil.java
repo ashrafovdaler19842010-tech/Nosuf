@@ -13,18 +13,12 @@ public class CombatUtil {
         return mc.player != null && mc.player.getMainHandItem().is(ItemTags.SWORDS);
     }
 
-    public static boolean isCritIndicatorReady() {
+    // Проверка индикатора (применяется везде)
+    public static boolean isIndicatorReady() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
         float progress = mc.player.getAttackStrengthScale(0.5f);
-        return progress >= AuraConfig.critMinIndicator && progress <= AuraConfig.critMaxIndicator;
-    }
-
-    public static boolean isGroundIndicatorReady() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) return false;
-        float progress = mc.player.getAttackStrengthScale(0.5f);
-        return progress >= AuraConfig.groundMinIndicator && progress <= AuraConfig.groundMaxIndicator;
+        return progress >= AuraConfig.attackMinIndicator && progress <= AuraConfig.attackMaxIndicator;
     }
 
     public static boolean isFalling() {
@@ -42,14 +36,8 @@ public class CombatUtil {
         return mc.player != null && mc.player.hurtTime > 0;
     }
 
-    public static boolean isTargetInRange(LivingEntity target) {
+    public static boolean isInWater() {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && target != null && mc.player.distanceToSqr(target) <= 3.6 * 3.6;
-    }
-
-    public static boolean isValidTarget(LivingEntity target) {
-        if (!(target instanceof Player player)) return false;
-        if (target == Minecraft.getInstance().player || !target.isAlive()) return false;
-        return !AuraConfig.isFriend(player.getName().getString());
+        return mc.player != null && (mc.player.isInWater() || mc.player.isSwimming());
     }
 }
