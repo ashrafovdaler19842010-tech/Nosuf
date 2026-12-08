@@ -7,17 +7,16 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Identifier; // <-- ИЗМЕНЕНО: теперь Identifier
 
 public class ChatCommandHandler {
 
-    // Создаём статическую категорию для настроек управления
+    // Создаём категорию через Identifier.of(namespace, path)
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            ResourceLocation.fromNamespaceAndPath("nosuf", "killaura")
+            Identifier.of("nosuf", "killaura")
     );
 
     public static void init() {
-        // Передаём объект CATEGORY вместо строки
         AuraConfig.auraBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.killaura.toggle",
                 InputConstants.Type.KEYBOARD,
