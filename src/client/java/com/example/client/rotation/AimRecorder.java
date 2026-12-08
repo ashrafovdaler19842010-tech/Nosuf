@@ -28,11 +28,10 @@ public class AimRecorder {
     private static long lastSoundTime = 0;
     
     private static final long MAX_RECORD_TIME = 10 * 60 * 1000;
-    private static final int TARGET_PATTERNS = 50; // 50 паттернов = 100%
+    private static final int TARGET_PATTERNS = 50; 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File PATTERN_FILE = new File(Minecraft.getInstance().gameDirectory, "config/nosuf/aim_patterns.json");
 
-    // Вызывается 1 раз при старте игры
     public static void init() {
         loadFromFile();
     }
@@ -48,14 +47,11 @@ public class AimRecorder {
             return;
         }
 
-        // Прогресс каждые 10 секунд
         if (System.currentTimeMillis() - lastSoundTime > 10000) {
             lastSoundTime = System.currentTimeMillis();
             playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.5f);
-            
             int percent = Math.min(100, (patterns.size() * 100) / TARGET_PATTERNS);
             mc.player.sendSystemMessage(Component.literal("§e[Neuro] Обучение: " + percent + "% (" + patterns.size() + "/" + TARGET_PATTERNS + ")"));
-            System.out.println("[Neuro] Запись идет. Паттернов: " + patterns.size());
         }
 
         if (mc.options.keyAttack.isDown()) {
@@ -72,25 +68,26 @@ public class AimRecorder {
             float idealYaw = getIdealYaw(nearestPlayer);
             float idealPitch = getIdealPitch(nearestPlayer);
             
-            float deltaYaw = mc.player.getYRot() - idealYaw;
-            float deltaPitch = mc.player.getXRot() - idealPitch;
+            // Записываем ОШИБКУ (расстояние от прицела до идеальной точки)
+            float errorYaw = mc.player.getYRot() - idealYaw;
+            float errorPitch = mc.player.getXRot() - idealPitch;
 
             if (currentPattern == null) {
-                currentPattern = new AimPattern(deltaYaw, deltaPitch);
+                currentPattern = new AimPattern(errorYaw, errorPitch);
             }
             
-            if (Math.abs(deltaYaw) > 0.2f || Math.abs(deltaPitch) > 0.2f) {
-                currentPattern.addStep(deltaYaw, deltaPitch);
-                lastStepTime = System.currentTimeMillis();
-            }
+            currentPattern.addStep(errorYaw, errorPitch);
+            lastStepTime = System.currentTimeMillis();
+            
         } else {
             if (currentPattern != null) {
                 if (System.currentTimeMillis() - lastStepTime > 2000) {
-                    if (currentPattern.steps.size() > 5) {
+                    // Сохраняем только если ты довел прицел до цели (ошибка в конце < 20 градусов)
+                    float finalErrorYaw = currentPattern.steps.get(currentPattern.steps.size() - 1)[0];
+                    if (currentPattern.steps.size() > 5 && Math.abs(finalErrorYaw) < 20.0f) {
                         patterns.add(currentPattern);
                         saveToFile();
                         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f);
-                        
                         int percent = Math.min(100, (patterns.size() * 100) / TARGET_PATTERNS);
                         mc.player.sendSystemMessage(Component.literal("§a[Neuro] Паттерн сохранен! Обучение: " + percent + "%"));
                     }
@@ -112,8 +109,11 @@ public class AimRecorder {
     public static void stopRecording() {
         isRecording = false;
         if (currentPattern != null && currentPattern.steps.size() > 5) {
-            patterns.add(currentPattern);
-            saveToFile();
+            float finalErrorYaw = currentPattern.steps.get(currentPattern.steps.size() - 1)[0];
+            if (Math.abs(finalErrorYaw) < 20.0f) {
+                patterns.add(currentPattern);
+                saveToFile();
+            }
         }
         currentPattern = null;
         playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f);
