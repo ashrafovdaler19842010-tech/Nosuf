@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Identifier; // <-- ИЗМЕНЕНО: теперь Identifier
+import net.minecraft.resources.Identifier; // <-- ИЗМЕНЕНО: теперь net.minecraft.resources
 
 public class ChatCommandHandler {
 
