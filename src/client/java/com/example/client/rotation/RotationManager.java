@@ -30,13 +30,10 @@ public class RotationManager {
         float yawDiff = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float absYawDiff = Math.abs(yawDiff);
         
-        // Скорость 1 (доводка) и Скорость 2 (быстрый разворот)
-        float aimSpeed1X = 0.35f; 
-        float aimSpeed2X = 0.85f; 
-        
-        float yawSpeed = (absYawDiff > 20.0f) ? aimSpeed2X : aimSpeed1X;
-        yawSpeed += (Math.random() - 0.5) * 0.05f; // Легкий рандом
-        yawSpeed = Mth.clamp(yawSpeed, 0.1f, 0.95f); 
+        // Плавный переход от 0.35 до 0.9 без резких скачков
+        float yawSpeed = 0.35f + (absYawDiff / 180.0f) * 0.55f;
+        yawSpeed = Mth.clamp(yawSpeed, 0.35f, 0.9f);
+        yawSpeed += (Math.random() - 0.5) * 0.02f; 
         
         float newYaw = mc.player.getYRot() + (yawDiff * yawSpeed);
 
@@ -44,19 +41,10 @@ public class RotationManager {
         float pitchDiff = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
         float absPitchDiff = Math.abs(pitchDiff);
         
-        // Скорость 1 и 2 для Y
-        float aimSpeed1Y = 0.25f; 
-        float aimSpeed2Y = 0.7f;  
-        
-        float pitchSpeed;
-        if (dist < 1.8) {
-            // Вплотную замедляем, чтобы голова не дёргалась
-            pitchSpeed = 0.08f;
-        } else {
-            pitchSpeed = (absPitchDiff > 15.0f) ? aimSpeed2Y : aimSpeed1Y;
-        }
-        pitchSpeed += (Math.random() - 0.5) * 0.03f;
-        pitchSpeed = Mth.clamp(pitchSpeed, 0.05f, 0.85f);
+        // По Y ускоренно (от 0.45 до 0.95), чтобы успевать за резкими движениями
+        float pitchSpeed = 0.45f + (absPitchDiff / 90.0f) * 0.5f;
+        pitchSpeed = Mth.clamp(pitchSpeed, 0.45f, 0.95f);
+        pitchSpeed += (Math.random() - 0.5) * 0.02f;
         
         float newPitch = mc.player.getXRot() + (pitchDiff * pitchSpeed);
 
