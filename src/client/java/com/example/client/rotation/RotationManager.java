@@ -34,7 +34,7 @@ public class RotationManager {
 
         // PITCH: Плавная наводка
         float pitchDiff = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
-        // Если мы вплотную, сильно замедляем вертикальную наводку
+        // Если мы вплотную, сильно замедляем вертикальную наводку (чтобы голова не дергалась)
         float pitchSpeed = (dist < 1.8) ? 0.15f : 0.6f; 
         float newPitch = mc.player.getXRot() + (pitchDiff * pitchSpeed);
 
