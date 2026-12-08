@@ -11,7 +11,6 @@ import net.minecraft.resources.Identifier;
 
 public class ChatCommandHandler {
 
-    // Создаём категорию через Identifier.fromNamespaceAndPath
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath("nosuf", "killaura")
     );
@@ -34,6 +33,8 @@ public class ChatCommandHandler {
 
                 if (keyCode != -1) {
                     AuraConfig.auraBind.setKey(InputConstants.Type.KEYBOARD.getOrCreate(keyCode));
+                    // ВАЖНО: Сбрасываем маппинг, чтобы игра подхватила новую клавишу
+                    KeyMapping.resetMapping(); 
                     mc.options.save();
                     if (mc.player != null) {
                         mc.player.sendSystemMessage(Component.literal("§a[KillAura] Бинд изменён на: " + keyName));
