@@ -28,8 +28,14 @@ public class AimRecorder {
     private static long lastSoundTime = 0;
     
     private static final long MAX_RECORD_TIME = 10 * 60 * 1000;
+    private static final int TARGET_PATTERNS = 50; // 50 паттернов = 100%
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File PATTERN_FILE = new File(Minecraft.getInstance().gameDirectory, "config/nosuf/aim_patterns.json");
+
+    // Вызывается 1 раз при старте игры
+    public static void init() {
+        loadFromFile();
+    }
 
     public static void tick() {
         if (!isRecording) return;
@@ -37,26 +43,26 @@ public class AimRecorder {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // Лимит 10 минут
         if (System.currentTimeMillis() - recordStartTime > MAX_RECORD_TIME) {
             stopRecording();
             return;
         }
 
-        // Звук и текст каждые 10 секунд
+        // Прогресс каждые 10 секунд
         if (System.currentTimeMillis() - lastSoundTime > 10000) {
             lastSoundTime = System.currentTimeMillis();
-            playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.2f); // Тихий щелчок
-            mc.gui.hud.setOverlayMessage(Component.literal("§e[Neuro] Запись... (" + patterns.size() + " паттернов)"), false);
+            playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.5f);
+            
+            int percent = Math.min(100, (patterns.size() * 100) / TARGET_PATTERNS);
+            mc.player.sendSystemMessage(Component.literal("§e[Neuro] Обучение: " + percent + "% (" + patterns.size() + "/" + TARGET_PATTERNS + ")"));
+            System.out.println("[Neuro] Запись идет. Паттернов: " + patterns.size());
         }
 
-        // Проверка нажатия ЛКМ
         if (mc.options.keyAttack.isDown()) {
             lastAttackTime = System.currentTimeMillis();
         }
         boolean recentlyAttacked = (System.currentTimeMillis() - lastAttackTime) < 2000;
 
-        // Ближайший игрок в 5 блоках
         Player nearestPlayer = mc.level.players().stream()
                 .filter(p -> p != mc.player && p.distanceToSqr(mc.player) < 25.0)
                 .min((a, b) -> Double.compare(a.distanceToSqr(mc.player), b.distanceToSqr(mc.player)))
@@ -78,14 +84,15 @@ public class AimRecorder {
                 lastStepTime = System.currentTimeMillis();
             }
         } else {
-            // Если бой прервался на 2 секунды, сохраняем паттерн
             if (currentPattern != null) {
                 if (System.currentTimeMillis() - lastStepTime > 2000) {
                     if (currentPattern.steps.size() > 5) {
                         patterns.add(currentPattern);
                         saveToFile();
-                        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f); // Звук сохранения
-                        mc.gui.hud.setOverlayMessage(Component.literal("§a[Neuro] Паттерн сохранен! Всего: " + patterns.size()), true);
+                        playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f);
+                        
+                        int percent = Math.min(100, (patterns.size() * 100) / TARGET_PATTERNS);
+                        mc.player.sendSystemMessage(Component.literal("§a[Neuro] Паттерн сохранен! Обучение: " + percent + "%"));
                     }
                     currentPattern = null;
                 }
@@ -99,8 +106,7 @@ public class AimRecorder {
         lastSoundTime = System.currentTimeMillis();
         currentPattern = null;
         lastAttackTime = 0;
-        loadFromFile();
-        playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f); // Звук старта
+        playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f);
     }
 
     public static void stopRecording() {
@@ -110,12 +116,11 @@ public class AimRecorder {
             saveToFile();
         }
         currentPattern = null;
-        playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f); // Звук остановки
+        playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f);
     }
 
-    // Универсальный метод для клиентского звука
     private static void playSound(SoundEvent sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 1.0f));
     }
 
     private static void saveToFile() {
@@ -135,7 +140,10 @@ public class AimRecorder {
                 Type listType = new TypeToken<ArrayList<AimPattern>>(){}.getType();
                 try (FileReader reader = new FileReader(PATTERN_FILE)) {
                     List<AimPattern> loaded = GSON.fromJson(reader, listType);
-                    if (loaded != null) patterns = loaded;
+                    if (loaded != null) {
+                        patterns = loaded;
+                        System.out.println("[Neuro] Загружено паттернов: " + patterns.size());
+                    }
                 }
             }
         } catch (Exception e) {
