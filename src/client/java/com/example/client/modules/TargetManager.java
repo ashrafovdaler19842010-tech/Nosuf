@@ -4,7 +4,6 @@ import com.example.client.config.AuraConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
@@ -18,7 +17,6 @@ public class TargetManager {
         if (mc.player == null || mc.level == null) return;
 
         if (currentTarget != null) {
-            // Удерживаем цель на расстоянии 4 блоков
             double distSq = mc.player.distanceToSqr(currentTarget);
             if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.targetRange * AuraConfig.targetRange) {
                 currentTarget = null;
@@ -41,17 +39,25 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // Ближайшая точка, но ограниченная по высоте (грудь-шея), чтобы не дергалась голова
+    // Блендим центр и ближайшую точку, приоритет центру (грудь)
     public static Vec3 getClosestHitboxPoint(LivingEntity target, Vec3 eyesPos) {
         AABB box = target.getBoundingBox();
-        double x = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
-        double z = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
         
-        // Ограничиваем высоту: от середины хитбокса (грудь) до верха (шея)
-        double minY = box.minY + (box.maxY - box.minY) * 0.5; // Грудь
-        double maxY = box.maxY - 0.1; // Шея
-        double y = Math.max(minY, Math.min(eyesPos.y, maxY));
+        // Центр хитбокса (X, Z)
+        double centerX = (box.minX + box.maxX) / 2;
+        double centerZ = (box.minZ + box.maxZ) / 2;
         
-        return new Vec3(x, y, z);
+        // Высота: 70% от низа к верху (уровень груди/шеи)
+        double targetY = box.minY + (box.maxY - box.minY) * 0.7;
+        
+        // Ближайшая точка к глазам
+        double closestX = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
+        double closestZ = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
+        
+        // Смешиваем: 80% центр, 20% ближайшая точка
+        double finalX = centerX * 0.8 + closestX * 0.2;
+        double finalZ = centerZ * 0.8 + closestZ * 0.2;
+        
+        return new Vec3(finalX, targetY, finalZ);
     }
 }
