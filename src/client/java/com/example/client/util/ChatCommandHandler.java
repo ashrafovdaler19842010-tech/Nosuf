@@ -9,15 +9,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.io.RandomAccessFile;
+
 public class ChatCommandHandler {
 
-    // Создаем категорию для настроек управления (требуется в 26.3)
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath("nosuf", "killaura")
     );
 
     public static void init() {
-        // Инициализация бинда (по умолчанию R)
         AuraConfig.auraBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.killaura.toggle",
                 InputConstants.Type.KEYBOARD,
@@ -25,7 +25,6 @@ public class ChatCommandHandler {
                 CATEGORY
         ));
 
-        // Перехват сообщений чата
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             String msg = message.trim();
             Minecraft mc = Minecraft.getInstance();
@@ -37,7 +36,6 @@ public class ChatCommandHandler {
 
                 if (keyCode != -1) {
                     AuraConfig.auraBind.setKey(InputConstants.Type.KEYBOARD.getOrCreate(keyCode));
-                    // ВАЖНО: Сбрасываем маппинг, чтобы игра подхватила новую клавишу без перезапуска
                     KeyMapping.resetMapping();
                     mc.options.save();
                     
@@ -47,31 +45,36 @@ public class ChatCommandHandler {
                 } else if (mc.player != null) {
                     mc.player.sendSystemMessage(Component.literal("§c[KillAura] Неизвестная клавиша!"));
                 }
-                return false; // Блокируем отправку в чат сервера
+                return false;
             }
 
             // 2. Команда: clear log
             if (msg.equalsIgnoreCase("clear log")) {
-                if (mc.gui != null) {
-                    // Очищаем видимый чат
-                    mc.gui.getChat().clearMessages(true);
-                    // Очищаем историю недавних сообщений (стрелка вверх)
-                    try {
-                        mc.gui.getChat().getRecentChat().clear();
-                    } catch (Exception ignored) {}
+                // Очищаем визуальный чат (путь 26.3: gui.hud.getChat())
+                if (mc.gui != null && mc.gui.hud != null) {
+                    mc.gui.hud.getChat().clearMessages(true);
                 }
-                
+
+                // Принудительная очистка файла latest.log (так как игра держит его открытым)
+                try {
+                    java.io.File logFile = new java.io.File(mc.gameDirectory, "logs/latest.log");
+                    if (logFile.exists()) {
+                        try (RandomAccessFile raf = new RandomAccessFile(logFile, "rw")) {
+                            raf.setLength(0); // Обрезаем файл до нулевого размера
+                        }
+                    }
+                } catch (Exception ignored) {}
+
                 if (mc.player != null) {
-                    mc.player.sendSystemMessage(Component.literal("§a[KillAura] Чат и логи успешно очищены."));
+                    mc.player.sendSystemMessage(Component.literal("§a[KillAura] Чат и latest.log очищены."));
                 }
-                return false; // Блокируем отправку в чат сервера
+                return false;
             }
 
-            return true; // Остальные сообщения пропускаем на сервер
+            return true;
         });
     }
 
-    // Маппинг клавиш (включая русскую раскладку)
     private static int getKeyCode(String key) {
         return switch (key.toUpperCase()) {
             case "X", "Ч" -> InputConstants.KEY_X;
