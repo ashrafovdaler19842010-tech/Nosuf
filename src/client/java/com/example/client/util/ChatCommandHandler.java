@@ -1,43 +1,63 @@
-package com.example.client;
+package com.example.client.util;
 
 import com.example.client.config.AuraConfig;
-import com.example.client.util.ChatCommandHandler;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper; // Новый пакет
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
 
-public class TemplateModClient implements ClientModInitializer {
-
-    @Override
-    public void onInitializeClient() {
-        // 1. Регистрируем клавишу по умолчанию (например, R)
-        AuraConfig.auraBind = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.killaura.toggle", // Название в настройках управления
-                InputUtil.Type.KEYSYM,
-                org.lwjgl.glfw.GLFW.GLFW_KEY_R, // По умолчанию R
-                "category.killaura" // Категория
+public class ChatCommandHandler {
+    
+    public static void init() {
+        // Регистрируем клавишу (по умолчанию R)
+        AuraConfig.auraBind = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.killaura.toggle",
+                InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_R,
+                "category.killaura"
         ));
 
-        // 2. Инициализируем обработчик чата
-        ChatCommandHandler.init();
+        ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
+            String msg = message.trim();
+            Minecraft mc = Minecraft.getInstance();
 
-        // 3. Обработка нажатия клавиши (вкл/выкл ауры)
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (AuraConfig.auraBind == null) return;
-
-            // Проверяем, была ли нажата клавиша
-            while (AuraConfig.auraBind.wasPressed()) {
-                AuraConfig.enabled = !AuraConfig.enabled;
+            if (msg.toLowerCase().startsWith("aura bind ")) {
+                String keyName = msg.substring("aura bind ".length()).trim().toUpperCase();
+                int keyCode = getKeyCode(keyName);
                 
-                // Отправляем сообщение в чат (только локально, не на сервер)
-                if (client.player != null) {
-                    String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
-                    client.player.sendMessage(Text.literal("§8[§6KillAura§8] §fСтатус: " + status), true);
+                if (keyCode != -1) {
+                    AuraConfig.auraBind.setKey(InputConstants.Type.KEYSYM.getOrCreate(keyCode));
+                    mc.options.save();
+                    if (mc.player != null) {
+                        mc.player.sendSystemMessage(Component.literal("§a[KillAura] Бинд изменён на: " + keyName));
+                    }
+                } else {
+                    if (mc.player != null) {
+                        mc.player.sendSystemMessage(Component.literal("§c[KillAura] Неизвестная клавиша!"));
+                    }
                 }
+                return false;
             }
+            
+            return true;
         });
+    }
+
+    private static int getKeyCode(String key) {
+        return switch (key.toUpperCase()) {
+            case "X", "Ч" -> GLFW.GLFW_KEY_X;
+            case "C", "С" -> GLFW.GLFW_KEY_C;
+            case "V", "М" -> GLFW.GLFW_KEY_V;
+            case "B", "И" -> GLFW.GLFW_KEY_B;
+            case "R", "К" -> GLFW.GLFW_KEY_R;
+            case "F", "А" -> GLFW.GLFW_KEY_F;
+            case "G", "П" -> GLFW.GLFW_KEY_G;
+            case "Z", "Я" -> GLFW.GLFW_KEY_Z;
+            case "T", "Е" -> GLFW.GLFW_KEY_T;
+            default -> -1;
+        };
     }
 }
