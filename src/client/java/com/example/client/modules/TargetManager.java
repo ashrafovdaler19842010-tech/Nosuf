@@ -17,6 +17,7 @@ public class TargetManager {
         if (mc.player == null || mc.level == null) return;
 
         if (currentTarget != null) {
+            // targetRange (4 блока) для наводки
             double distSq = mc.player.distanceToSqr(currentTarget);
             if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.targetRange * AuraConfig.targetRange) {
                 currentTarget = null;
@@ -39,25 +40,18 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // Блендим центр и ближайшую точку, приоритет центру (грудь)
+    // Целимся в центр (X,Z) и на уровень груди/шеи (Y)
     public static Vec3 getClosestHitboxPoint(LivingEntity target, Vec3 eyesPos) {
         AABB box = target.getBoundingBox();
-        
-        // Центр хитбокса (X, Z)
         double centerX = (box.minX + box.maxX) / 2;
         double centerZ = (box.minZ + box.maxZ) / 2;
+        double targetY = box.minY + (box.maxY - box.minY) * 0.7; // Грудь
         
-        // Высота: 70% от низа к верху (уровень груди/шеи)
-        double targetY = box.minY + (box.maxY - box.minY) * 0.7;
+        // Микро-рандом, чтобы не быть идеально точным
+        double randX = (Math.random() - 0.5) * 0.05;
+        double randY = (Math.random() - 0.5) * 0.05;
+        double randZ = (Math.random() - 0.5) * 0.05;
         
-        // Ближайшая точка к глазам
-        double closestX = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
-        double closestZ = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
-        
-        // Смешиваем: 80% центр, 20% ближайшая точка
-        double finalX = centerX * 0.8 + closestX * 0.2;
-        double finalZ = centerZ * 0.8 + closestZ * 0.2;
-        
-        return new Vec3(finalX, targetY, finalZ);
+        return new Vec3(centerX + randX, targetY + randY, centerZ + randZ);
     }
 }
