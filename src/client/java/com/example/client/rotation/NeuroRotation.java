@@ -27,11 +27,10 @@ public class NeuroRotation {
         float yawDiff = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float pitchDiff = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // Если мы не проигрываем паттерн и он нам нужен
+        // Если мы не проигрываем паттерн, ищем подходящий
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
-            // Ищем подходящий паттерн (по начальному углу)
             activePattern = AimRecorder.patterns.stream()
-                    .filter(p -> Math.abs(p.startYawDiff - yawDiff) < 15.0f && Math.abs(p.startPitchDiff - pitchDiff) < 15.0f)
+                    .filter(p -> Math.abs(p.startYawDiff - yawDiff) < 20.0f && Math.abs(p.startPitchDiff - pitchDiff) < 20.0f)
                     .findFirst()
                     .orElse(null);
 
@@ -41,13 +40,13 @@ public class NeuroRotation {
         }
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
-            // Воспроизводим твой записанный шаг
+            // Воспроизводим записанный шаг
             float[] step = activePattern.steps.get(playIndex);
             
-            float newYaw = mc.player.getYRot() + (yawDiff * 0.1f) + step[0];
-            float newPitch = mc.player.getXRot() + (pitchDiff * 0.1f) + step[1];
+            // Плавно смешиваем текущий идеальный угол и записанное движение
+            float newYaw = mc.player.getYRot() + (yawDiff * 0.2f) + step[0];
+            float newPitch = mc.player.getXRot() + (pitchDiff * 0.2f) + step[1];
 
-            // GCD фикс
             newYaw = Math.round(newYaw / 0.15f) * 0.15f;
             newPitch = Math.round(newPitch / 0.15f) * 0.15f;
 
@@ -58,7 +57,7 @@ public class NeuroRotation {
 
             playIndex++;
         } else {
-            // Если паттернов нет — обычная плавная ротация (Fallback)
+            // Fallback, если паттерн не найден
             float newYaw = mc.player.getYRot() + (yawDiff * 0.4f);
             float newPitch = mc.player.getXRot() + (pitchDiff * 0.4f);
             
