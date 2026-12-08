@@ -8,6 +8,8 @@ public class AimPattern {
     public float startYawDiff;
     public float startPitchDiff;
 
+    public AimPattern() {} // Обязательно для Gson
+
     public AimPattern(float startYawDiff, float startPitchDiff) {
         this.startYawDiff = startYawDiff;
         this.startPitchDiff = startPitchDiff;
