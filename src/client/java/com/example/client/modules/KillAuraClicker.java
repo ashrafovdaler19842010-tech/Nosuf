@@ -13,12 +13,12 @@ public class KillAuraClicker {
 
         LivingEntity target = TargetManager.getCurrentTarget();
         if (target != null) {
-            // Бьем
+            // Наносим удар
             mc.gameMode.attack(mc.player, target);
-            // Взмахиваем рукой (обязательно для визуала и сервера)
+            // Взмахиваем рукой
             mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
             
-            // Сбрасываем флаг, чтобы не ударить дважды за тик
+            // Сбрасываем флаг
             KillAuraBrain.shouldClick = false;
         }
     }
