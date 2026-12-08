@@ -17,15 +17,8 @@ public class TargetManager {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // ESP для друзей (подсветка зеленым)
-        for (Player p : mc.level.players()) {
-            if (AuraConfig.isFriend(p.getName().getString())) {
-                p.setGlowingTag(true); // Клиентская подсветка
-            }
-        }
-
         if (currentTarget != null) {
-            // Используем targetRange (4 блока) для удержания
+            // Удерживаем цель на расстоянии 4 блоков
             double distSq = mc.player.distanceToSqr(currentTarget);
             if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.targetRange * AuraConfig.targetRange) {
                 currentTarget = null;
@@ -48,12 +41,17 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // Убрали рандомизацию смещения, чтобы не бить по воздуху. Бьем строго в хитбокс.
+    // Ближайшая точка, но ограниченная по высоте (грудь-шея), чтобы не дергалась голова
     public static Vec3 getClosestHitboxPoint(LivingEntity target, Vec3 eyesPos) {
         AABB box = target.getBoundingBox();
         double x = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
-        double y = Math.max(box.minY, Math.min(eyesPos.y, box.maxY));
         double z = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
+        
+        // Ограничиваем высоту: от середины хитбокса (грудь) до верха (шея)
+        double minY = box.minY + (box.maxY - box.minY) * 0.5; // Грудь
+        double maxY = box.maxY - 0.1; // Шея
+        double y = Math.max(minY, Math.min(eyesPos.y, maxY));
+        
         return new Vec3(x, y, z);
     }
 }
