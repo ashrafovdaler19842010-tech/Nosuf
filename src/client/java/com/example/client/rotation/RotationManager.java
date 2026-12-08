@@ -26,19 +26,41 @@ public class RotationManager {
         float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
         float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
 
-        // YAW: Плавно, но с жестким лимитом градусов за тик (чтобы не было снэпов)
+        // --- YAW (горизонталь) ---
         float yawDiff = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
-        float maxYawStep = 35.0f; // Максимум 35 градусов за тик
-        float yawStep = Mth.clamp(yawDiff, -maxYawStep, maxYawStep);
-        float newYaw = mc.player.getYRot() + (yawStep * 0.8f);
+        float absYawDiff = Math.abs(yawDiff);
+        
+        // Скорость 1 (доводка) и Скорость 2 (быстрый разворот)
+        float aimSpeed1X = 0.35f; 
+        float aimSpeed2X = 0.85f; 
+        
+        float yawSpeed = (absYawDiff > 20.0f) ? aimSpeed2X : aimSpeed1X;
+        yawSpeed += (Math.random() - 0.5) * 0.05f; // Легкий рандом
+        yawSpeed = Mth.clamp(yawSpeed, 0.1f, 0.95f); 
+        
+        float newYaw = mc.player.getYRot() + (yawDiff * yawSpeed);
 
-        // PITCH: Плавная наводка
+        // --- PITCH (вертикаль) ---
         float pitchDiff = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
-        // Если мы вплотную, сильно замедляем вертикальную наводку (чтобы голова не дергалась)
-        float pitchSpeed = (dist < 1.8) ? 0.15f : 0.6f; 
+        float absPitchDiff = Math.abs(pitchDiff);
+        
+        // Скорость 1 и 2 для Y
+        float aimSpeed1Y = 0.25f; 
+        float aimSpeed2Y = 0.7f;  
+        
+        float pitchSpeed;
+        if (dist < 1.8) {
+            // Вплотную замедляем, чтобы голова не дёргалась
+            pitchSpeed = 0.08f;
+        } else {
+            pitchSpeed = (absPitchDiff > 15.0f) ? aimSpeed2Y : aimSpeed1Y;
+        }
+        pitchSpeed += (Math.random() - 0.5) * 0.03f;
+        pitchSpeed = Mth.clamp(pitchSpeed, 0.05f, 0.85f);
+        
         float newPitch = mc.player.getXRot() + (pitchDiff * pitchSpeed);
 
-        // GCD-фикс (обход античитов)
+        // GCD-фикс
         float gcd = AuraConfig.gcdValue;
         newYaw = Math.round(newYaw / gcd) * gcd;
         newPitch = Math.round(newPitch / gcd) * gcd;
