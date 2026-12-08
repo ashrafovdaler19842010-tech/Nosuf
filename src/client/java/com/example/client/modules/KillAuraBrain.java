@@ -29,8 +29,13 @@ public class KillAuraBrain {
 
         RotationManager.updateRotation();
 
-        // Проверяем, наведен ли прицел (0.93 = мягкий угол, чтобы не бить в воздух)
-        if (!isAimedAt(target)) return;
+        // Ослабленная проверка угла (0.7 = ~45 градусов). Не блокирует удар, если аим чуть отстает.
+        Vec3 eyePos = mc.player.getEyePosition(1.0f);
+        Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
+        Vec3 lookVec = mc.player.getViewVector(1.0f);
+        Vec3 toTarget = targetPos.subtract(eyePos).normalize();
+        
+        if (lookVec.dot(toTarget) < 0.7) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
         boolean falling = CombatUtil.isFalling();
@@ -38,9 +43,7 @@ public class KillAuraBrain {
         boolean inWater = CombatUtil.isInWater();
         long currentTime = System.currentTimeMillis();
 
-        if (onGround) {
-            critUsedThisJump = false;
-        }
+        if (onGround) critUsedThisJump = false;
 
         // Защита от подлета от урона
         if (CombatUtil.isRecentlyHurt() && movingUp) isKnockedBack = true;
@@ -48,19 +51,19 @@ public class KillAuraBrain {
 
         if (movingUp) {
             wasMovingUp = true;
-            return; // В воздухе вверх не бьем
+            return; 
         }
 
         boolean canAttack = false;
 
-        // --- ТОЛЬКО КРИТЫ (ПАДЕНИЕ) ---
+        // КРИТЫ (ПАДЕНИЕ)
         if (falling && !isKnockedBack && !inWater) {
             if (!critUsedThisJump && CombatUtil.isIndicatorReady()) {
                 canAttack = true;
-                critUsedThisJump = true; // Строго 1 удар за прыжок
+                critUsedThisJump = true; 
             }
         } 
-        // --- ВОДА (650-700 мс) ---
+        // ВОДА
         else if (inWater && !isKnockedBack) {
             long delay = 650 + (long)(Math.random() * 50);
             if (currentTime - lastWaterAttackTime >= delay) {
@@ -74,17 +77,5 @@ public class KillAuraBrain {
         if (canAttack) shouldClick = true;
         
         wasMovingUp = movingUp;
-    }
-
-    private static boolean isAimedAt(LivingEntity target) {
-        Minecraft mc = Minecraft.getInstance();
-        Vec3 eyePos = mc.player.getEyePosition(1.0f);
-        Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
-        Vec3 lookVec = mc.player.getViewVector(1.0f);
-        Vec3 toTarget = targetPos.subtract(eyePos).normalize();
-        
-        // 0.93 (~21 градус). Достаточно мягко, чтобы не ждать идеального пикселя,
-        // но и не позволяет бить в пустоту.
-        return lookVec.dot(toTarget) > 0.93;
     }
 }
