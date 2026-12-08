@@ -36,8 +36,8 @@ public class AimRecorder {
             return;
         }
 
-        // Проверка клика ЛКМ (если кликал за последние 2 сек)
-        if (mc.options.attackKey.isPressed()) {
+        // ИСПРАВЛЕНО: keyAttack и isDown()
+        if (mc.options.keyAttack.isDown()) {
             lastAttackTime = System.currentTimeMillis();
         }
         boolean recentlyAttacked = (System.currentTimeMillis() - lastAttackTime) < 2000;
