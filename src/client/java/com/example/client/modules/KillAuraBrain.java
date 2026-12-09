@@ -12,50 +12,59 @@ public class KillAuraBrain {
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || !AuraConfig.enabled) return;
-
-        // 1. Сброс флага атаки ТОЛЬКО при приземлении
-        if (mc.player.onGround()) {
-            hasAttackedThisJump = false;
-        }
+        if (mc.player == null || !AuraConfig.enabled) return;
 
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
 
-        // 2. Если цели нет или она дальше 3 блоков (9.0) - выходим
-        if (target == null || target == mc.player || !target.isAlive()) return;
-        if (mc.player.distanceToSqr(target) > 9.0) return;
+        if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
-        // 3. Ротация (наводит камеру)
         NeuroRotation.updateRotation();
 
-        // 4. Точный рейкаст: проверяем, куда смотрит камера прямо сейчас
-        Vec3 eyePos = mc.player.getEyePosition(1.0f);
-        // calculateViewVector берет актуальные углы прямо в эту миллисекунду
-        Vec3 lookVec = mc.player.calculateViewVector(mc.player.getXRot(), mc.player.getYRot());
-        Vec3 reachVec = eyePos.add(lookVec.scale(3.0));
-        AABB targetBox = target.getBoundingBox().inflate(0.1);
-        
-        // Если луч не пересекает хитбокс игрока (смотрит в стену/воздух) - не бьем
-        if (targetBox.clip(eyePos, reachVec).isEmpty()) return;
+        if (!isLookingAt(target)) return;
 
-        // 5. Только криты (падаем, не в воде, не на лестнице)
+        boolean onGround = mc.player.onGround();
         boolean falling = mc.player.getDeltaMovement().y < 0;
-        boolean canCrit = !mc.player.onGround() && !mc.player.isInWater() && !mc.player.onClimbable();
-        
-        if (!canCrit || !falling) return;
+        boolean movingUp = mc.player.getDeltaMovement().y > 0.05;
 
-        // 6. Проверка кулдауна (89% и выше, чтобы не пропустить из-за тиков)
+        if (onGround) hasAttackedThisJump = false;
+        if (movingUp) return;
+
         float progress = mc.player.getAttackStrengthScale(0.5f);
-        if (progress < 0.89f) return; 
+        boolean ready = progress >= AuraConfig.attackMinIndicator && progress <= AuraConfig.attackMaxIndicator;
 
-        // 7. Если уже били в этом прыжке - не бьем (АНТИ-СПАМ)
-        if (hasAttackedThisJump) return;
+        if (falling && !hasAttackedThisJump && ready) {
+            
+            // Сброс спринта для обхода FunTime
+            boolean wasSprinting = mc.player.isSprinting();
+            if (wasSprinting) mc.player.setSprinting(false);
 
-        // 8. УДАР (Имитация клика)
-        KillAuraClicker.click(target);
-        
-        // Блокируем удар до приземления
-        hasAttackedThisJump = true;
+            // Задержка 1-10 мс
+            long delay = 1 + (long)(Math.random() * 9);
+            long start = System.currentTimeMillis();
+            boolean success = false;
+            
+            while (System.currentTimeMillis() - start < delay) {
+                if (!isLookingAt(target)) break; // Проверка каждый мс
+                success = true;
+                try { Thread.sleep(1); } catch (InterruptedException ignored) {}
+            }
+
+            if (success && isLookingAt(target)) {
+                KillAuraClicker.click(target);
+                hasAttackedThisJump = true;
+            }
+
+            if (wasSprinting) mc.player.setSprinting(true);
+        }
+    }
+
+    private static boolean isLookingAt(LivingEntity target) {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 eyePos = mc.player.getEyePosition(1.0f);
+        Vec3 lookVec = mc.player.calculateViewVector(mc.player.getXRot(), mc.player.getYRot());
+        Vec3 reachVec = eyePos.add(lookVec.scale(AuraConfig.attackRange));
+        AABB targetBox = target.getBoundingBox().inflate(0.1);
+        return !targetBox.clip(eyePos, reachVec).isEmpty();
     }
 }
