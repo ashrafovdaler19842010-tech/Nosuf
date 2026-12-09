@@ -39,19 +39,18 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // Ближайшая точка хитбокса (приоритет центру груди/шеи)
+    // CLOSEST ANGLE: Ищем ближайшую точку к глазу, но по Y не ниже груди (70% высоты)
     public static Vec3 getClosestHitboxPoint(LivingEntity target, Vec3 eyesPos) {
         AABB box = target.getBoundingBox();
-        double centerX = (box.minX + box.maxX) / 2.0;
-        double centerZ = (box.minZ + box.maxZ) / 2.0;
-        double targetY = box.minY + (box.maxY - box.minY) * 0.7; 
         
+        // Ближайшая точка к глазам
         double closestX = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
         double closestZ = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
         
-        double finalX = centerX * 0.8 + closestX * 0.2;
-        double finalZ = centerZ * 0.8 + closestZ * 0.2;
+        // Высота: берем самую близкую, но если она ниже 70% (грудь), поднимаем до груди
+        double targetY = Math.max(box.minY + (box.maxY - box.minY) * 0.7, Math.min(eyesPos.y, box.maxY));
+        targetY = Math.min(targetY, box.maxY - 0.1); // Не смотрим в самую макушку
         
-        return new Vec3(finalX, targetY, finalZ);
+        return new Vec3(closestX, targetY, closestZ);
     }
 }
