@@ -8,8 +8,8 @@ public class CombatUtil {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return false;
         float progress = mc.player.getAttackStrengthScale(0.5f);
-        // Проверяем только нижнюю границу (87%), чтобы не пропустить удар
-        return progress >= AuraConfig.attackMinIndicator;
+        // Жестко 87-93%
+        return progress >= AuraConfig.attackMinIndicator && progress <= AuraConfig.attackMaxIndicator;
     }
 
     public static boolean isFalling() {
