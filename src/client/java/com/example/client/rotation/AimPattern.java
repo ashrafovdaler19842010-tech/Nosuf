@@ -8,8 +8,7 @@ public class AimPattern {
     public float startYawDiff;
     public float startPitchDiff;
 
-    // Пустой конструктор ОБЯЗАТЕЛЕН для GSON, иначе игра крашится при загрузке
-    public AimPattern() {}
+    public AimPattern() {} // Для GSON
 
     public AimPattern(float startYawDiff, float startPitchDiff) {
         this.startYawDiff = startYawDiff;
