@@ -9,6 +9,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 
 public class ChatCommandHandler {
 
@@ -31,7 +32,7 @@ public class ChatCommandHandler {
             String msg = message.trim();
             Minecraft mc = Minecraft.getInstance();
 
-            // 1. Запись нейросети
+            // 1. Управление записью нейросети
             if (msg.equalsIgnoreCase("aura record start")) {
                 AimRecorder.startRecording();
                 if (mc.player != null) {
@@ -44,6 +45,15 @@ public class ChatCommandHandler {
                 AimRecorder.stopRecording();
                 if (mc.player != null) {
                     mc.player.sendSystemMessage(Component.literal("§c[Neuro] Запись остановлена."));
+                }
+                return false;
+            }
+
+            if (msg.equalsIgnoreCase("aura record clear")) {
+                AimRecorder.clearAll();
+                if (mc.player != null) {
+                    mc.player.sendSystemMessage(Component.literal("§c[Neuro] Все паттерны удалены. Начните обучение заново."));
+                    mc.player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f, 0.5f);
                 }
                 return false;
             }
@@ -90,7 +100,21 @@ public class ChatCommandHandler {
                 return false;
             }
 
-            return true;
+            // 5. Старые команды в скобках (например, (client off))
+            if (msg.startsWith("(") && msg.endsWith(")")) {
+                String cmd = msg.substring(1, msg.length() - 1).trim();
+                String[] args = cmd.split(" ");
+                if (args.length >= 2 && args[0].equalsIgnoreCase("client") && args[1].equalsIgnoreCase("off")) {
+                    AuraConfig.enabled = false;
+                    if (mc.player != null) {
+                        mc.player.sendSystemMessage(Component.literal("§c[Optimizer] Модуль Aura выключен."));
+                    }
+                    return false;
+                }
+                return false; // Блокируем любые другие команды в скобках
+            }
+
+            return true; // Остальные сообщения пропускаем на сервер
         });
     }
 
