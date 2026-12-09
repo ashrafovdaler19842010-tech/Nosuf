@@ -28,9 +28,9 @@ public class AimRecorder {
     private static long recordStartTime = 0;
     private static long lastSoundTime = 0;
     
-    // Переменные для отслеживания предыдущей разницы углов
-    private static float lastDiffYaw = 0;
-    private static float lastDiffPitch = 0;
+    // Для записи дельт
+    private static float lastYaw = 0;
+    private static float lastPitch = 0;
     
     private static final long MAX_RECORD_TIME = 10 * 60 * 1000;
     private static final int TARGET_PATTERNS = 50; 
@@ -39,6 +39,13 @@ public class AimRecorder {
 
     public static void init() {
         loadFromFile();
+    }
+
+    // --- НОВЫЙ МЕТОД ОЧИСТКИ ---
+    public static void clearAll() {
+        patterns.clear();
+        currentPattern = null;
+        saveToFile(); // Перезаписываем файл пустым списком
     }
 
     public static void tick() {
@@ -73,36 +80,33 @@ public class AimRecorder {
             float idealYaw = getIdealYaw(nearestPlayer);
             float idealPitch = getIdealPitch(nearestPlayer);
             
+            // Текущая разница углов
             float currentDiffYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
             float currentDiffPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
             if (currentPattern == null) {
                 currentPattern = new AimPattern(currentDiffYaw, currentDiffPitch);
-                currentPattern.addStep(0, 0); // Первый шаг нулевой
+                lastYaw = currentDiffYaw;
+                lastPitch = currentDiffPitch;
+                currentPattern.addStep(0, 0); // Первый шаг
             } else {
-                // Считаем, сколько процентов от ошибки мы прошли за этот тик
-                float deltaYaw = lastDiffYaw - currentDiffYaw;
-                float deltaPitch = lastDiffPitch - currentDiffPitch;
+                // ЗАПИСЫВАЕМ ДЕЛЬТУ (насколько изменилась разница за тик)
+                float deltaYaw = currentDiffYaw - lastYaw;
+                float deltaPitch = currentDiffPitch - lastPitch;
                 
-                float ratioYaw = (Math.abs(lastDiffYaw) > 0.1f) ? deltaYaw / lastDiffYaw : 0;
-                float ratioPitch = (Math.abs(lastDiffPitch) > 0.1f) ? deltaPitch / lastDiffPitch : 0;
+                currentPattern.addStep(deltaYaw, deltaPitch);
                 
-                // Ограничиваем, чтобы не было резких скачков
-                ratioYaw = Mth.clamp(ratioYaw, 0, 0.95f);
-                ratioPitch = Mth.clamp(ratioPitch, 0, 0.95f);
-                
-                currentPattern.addStep(ratioYaw, ratioPitch);
+                lastYaw = currentDiffYaw;
+                lastPitch = currentDiffPitch;
             }
             
-            lastDiffYaw = currentDiffYaw;
-            lastDiffPitch = currentDiffPitch;
             lastStepTime = System.currentTimeMillis();
             
         } else {
             if (currentPattern != null) {
                 if (System.currentTimeMillis() - lastStepTime > 2000) {
-                    // Сохраняем только если довел до цели
-                    if (currentPattern.steps.size() > 5 && Math.abs(lastDiffYaw) < 15.0f) {
+                    // Сохраняем, только если в конце прицел был близко к цели
+                    if (currentPattern.steps.size() > 5 && Math.abs(lastYaw) < 15.0f) {
                         patterns.add(currentPattern);
                         saveToFile();
                         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f);
@@ -121,15 +125,15 @@ public class AimRecorder {
         lastSoundTime = System.currentTimeMillis();
         currentPattern = null;
         lastAttackTime = 0;
-        lastDiffYaw = 0;
-        lastDiffPitch = 0;
+        lastYaw = 0;
+        lastPitch = 0;
         playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f);
     }
 
     public static void stopRecording() {
         isRecording = false;
         if (currentPattern != null && currentPattern.steps.size() > 5) {
-            if (Math.abs(lastDiffYaw) < 15.0f) {
+            if (Math.abs(lastYaw) < 15.0f) {
                 patterns.add(currentPattern);
                 saveToFile();
             }
