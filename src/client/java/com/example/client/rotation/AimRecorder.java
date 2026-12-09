@@ -28,7 +28,6 @@ public class AimRecorder {
     private static long recordStartTime = 0;
     private static long lastSoundTime = 0;
     
-    // Для записи дельт
     private static float lastYaw = 0;
     private static float lastPitch = 0;
     
@@ -41,11 +40,10 @@ public class AimRecorder {
         loadFromFile();
     }
 
-    // --- НОВЫЙ МЕТОД ОЧИСТКИ ---
     public static void clearAll() {
         patterns.clear();
         currentPattern = null;
-        saveToFile(); // Перезаписываем файл пустым списком
+        saveToFile();
     }
 
     public static void tick() {
@@ -80,7 +78,6 @@ public class AimRecorder {
             float idealYaw = getIdealYaw(nearestPlayer);
             float idealPitch = getIdealPitch(nearestPlayer);
             
-            // Текущая разница углов
             float currentDiffYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
             float currentDiffPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
@@ -88,9 +85,8 @@ public class AimRecorder {
                 currentPattern = new AimPattern(currentDiffYaw, currentDiffPitch);
                 lastYaw = currentDiffYaw;
                 lastPitch = currentDiffPitch;
-                currentPattern.addStep(0, 0); // Первый шаг
+                currentPattern.addStep(0, 0);
             } else {
-                // ЗАПИСЫВАЕМ ДЕЛЬТУ (насколько изменилась разница за тик)
                 float deltaYaw = currentDiffYaw - lastYaw;
                 float deltaPitch = currentDiffPitch - lastPitch;
                 
@@ -105,8 +101,8 @@ public class AimRecorder {
         } else {
             if (currentPattern != null) {
                 if (System.currentTimeMillis() - lastStepTime > 2000) {
-                    // Сохраняем, только если в конце прицел был близко к цели
-                    if (currentPattern.steps.size() > 5 && Math.abs(lastYaw) < 15.0f) {
+                    // Убрана проверка на близость к цели. Сохраняем любой бой.
+                    if (currentPattern.steps.size() > 5) {
                         patterns.add(currentPattern);
                         saveToFile();
                         playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f);
@@ -133,10 +129,8 @@ public class AimRecorder {
     public static void stopRecording() {
         isRecording = false;
         if (currentPattern != null && currentPattern.steps.size() > 5) {
-            if (Math.abs(lastYaw) < 15.0f) {
-                patterns.add(currentPattern);
-                saveToFile();
-            }
+            patterns.add(currentPattern);
+            saveToFile();
         }
         currentPattern = null;
         playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f);
