@@ -18,7 +18,7 @@ public class TargetManager {
 
         if (currentTarget != null) {
             double distSq = mc.player.distanceToSqr(currentTarget);
-            if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.targetRange * AuraConfig.targetRange) {
+            if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.aimRange * AuraConfig.aimRange) {
                 currentTarget = null;
             } else {
                 return;
@@ -26,7 +26,7 @@ public class TargetManager {
         }
 
         if (currentTarget == null) {
-            List<Entity> entities = mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(AuraConfig.targetRange));
+            List<Entity> entities = mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(AuraConfig.aimRange));
             currentTarget = entities.stream()
                     .filter(e -> e instanceof LivingEntity && e != mc.player && e.isAlive() && !e.isRemoved())
                     .map(e -> (LivingEntity) e)
@@ -39,7 +39,6 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // Ближайшая точка хитбокса (для аим-ассиста)
     public static Vec3 getClosestHitboxPoint(LivingEntity target, Vec3 eyesPos) {
         AABB box = target.getBoundingBox();
         double closestX = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
