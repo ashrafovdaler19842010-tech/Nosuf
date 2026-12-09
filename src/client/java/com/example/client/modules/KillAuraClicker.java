@@ -11,7 +11,7 @@ public class KillAuraClicker {
 
         LivingEntity target = TargetManager.getCurrentTarget();
         
-        // Строго 3 блока (3^2 = 9.0)
+        // Строго 3 блока в момент удара
         if (target != null && mc.player.distanceToSqr(target) <= 9.0) {
             mc.gameMode.attack(mc.player, target);
             mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
