@@ -3,101 +3,59 @@ package com.example.client.modules;
 import com.example.client.config.AuraConfig;
 import com.example.client.rotation.NeuroRotation;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class KillAuraBrain {
-    private static boolean attackedThisJump = false;
-    private static double lastVelocityY = 0;
-    private static boolean peakReached = false;
-    private static int postPeakTicks = 0;
-    
-    private static final int ATTACK_DELAY_TICKS = 1; // 1 тик после пика
-    private static final double REACH = 3.0; // Строго 3 блока
+    private static boolean hasAttackedThisJump = false;
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !AuraConfig.enabled) return;
 
-        // 1. Сброс при приземлении
+        // 1. Сброс флага атаки ТОЛЬКО при приземлении
         if (mc.player.onGround()) {
-            attackedThisJump = false;
-            lastVelocityY = 0;
-            peakReached = false;
-            postPeakTicks = 0;
+            hasAttackedThisJump = false;
         }
 
-        // 2. Получаем цель
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
-        
-        if (target == null || target == mc.player || target instanceof ArmorStand || !target.isAlive()) return;
 
-        // 3. РОТАЦИЯ (наводит камеру)
+        // 2. Если цели нет или она дальше 3 блоков (9.0) - выходим
+        if (target == null || target == mc.player || !target.isAlive()) return;
+        if (mc.player.distanceToSqr(target) > 9.0) return;
+
+        // 3. Ротация (наводит камеру)
         NeuroRotation.updateRotation();
 
-        // 4. Дистанция строго 3 блока
-        double distanceSq = mc.player.distanceToSqr(target);
-        if (distanceSq > REACH * REACH) return;
-
-        // 5. Проверка наведения (луч смотрит на игрока)
+        // 4. Точный рейкаст: проверяем, куда смотрит камера прямо сейчас
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
-        Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
-        Vec3 lookVec = mc.player.getViewVector(1.0f);
-        Vec3 toTarget = targetPos.subtract(eyePos).normalize();
+        // calculateViewVector берет актуальные углы прямо в эту миллисекунду
+        Vec3 lookVec = mc.player.calculateViewVector(mc.player.getXRot(), mc.player.getYRot());
+        Vec3 reachVec = eyePos.add(lookVec.scale(3.0));
+        AABB targetBox = target.getBoundingBox().inflate(0.1);
         
-        // Если прицел не на игроке (угол больше ~11 градусов), отмена
-        if (lookVec.dot(toTarget) < 0.98) return;
+        // Если луч не пересекает хитбокс игрока (смотрит в стену/воздух) - не бьем
+        if (targetBox.clip(eyePos, reachVec).isEmpty()) return;
 
-        // 6. Кулдаун (строго от 89%)
-        float cooldown = mc.player.getAttackStrengthScale(0.5f);
-        if (cooldown < 0.89f) return; 
-
-        // 7. Проверка на крит
-        boolean canCrit = !mc.player.onGround() && 
-                          !mc.player.isInWater() && 
-                          !mc.player.onClimbable();
+        // 5. Только криты (падаем, не в воде, не на лестнице)
+        boolean falling = mc.player.getDeltaMovement().y < 0;
+        boolean canCrit = !mc.player.onGround() && !mc.player.isInWater() && !mc.player.onClimbable();
         
-        if (!canCrit) {
-            lastVelocityY = 0;
-            peakReached = false;
-            postPeakTicks = 0;
-            return;
-        }
+        if (!canCrit || !falling) return;
 
-        // Если уже били за этот прыжок — молчим (анти-спам)
-        if (attackedThisJump) return;
+        // 6. Проверка кулдауна (89% и выше, чтобы не пропустить из-за тиков)
+        float progress = mc.player.getAttackStrengthScale(0.5f);
+        if (progress < 0.89f) return; 
 
-        // 8. Логика пика прыжка (когда Y меняется с + на -)
-        double currentVelY = mc.player.getDeltaMovement().y;
-        boolean isPeak = lastVelocityY > 0 && currentVelY <= 0;
+        // 7. Если уже били в этом прыжке - не бьем (АНТИ-СПАМ)
+        if (hasAttackedThisJump) return;
 
-        if (isPeak) {
-            peakReached = true;
-            postPeakTicks = 0;
-        }
-
-        if (peakReached) {
-            postPeakTicks++;
-        }
-
-        lastVelocityY = currentVelY;
-
-        // Ждем 1 тик после пика (чтобы точно засчитался крит)
-        if (!peakReached || postPeakTicks < ATTACK_DELAY_TICKS) return;
-
-        // 9. УДАР (Имитация клика)
-        if (mc.gameMode != null) {
-            mc.gameMode.attack(mc.player, target);
-            mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-        }
-
-        // Блокируем повторный удар до приземления
-        attackedThisJump = true;
-        peakReached = false;
-        postPeakTicks = 0;
+        // 8. УДАР (Имитация клика)
+        KillAuraClicker.click(target);
+        
+        // Блокируем удар до приземления
+        hasAttackedThisJump = true;
     }
 }
