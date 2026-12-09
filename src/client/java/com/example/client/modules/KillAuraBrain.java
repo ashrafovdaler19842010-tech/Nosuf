@@ -4,11 +4,11 @@ import com.example.client.config.AuraConfig;
 import com.example.client.rotation.NeuroRotation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
 public class KillAuraBrain {
     private static boolean hasClickedThisJump = false;
+    private static long lastAttackTime = 0;
+    private static long clickDelayTimer = 0;
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
@@ -20,38 +20,54 @@ public class KillAuraBrain {
         // 1. Дистанция строго 3 блока
         if (target == null || mc.player.distanceToSqr(target) > 9.0) return;
 
-        // 2. Вращаем камеру (возвращаем ротацию)
+        // 2. Ротация ведет камеру
         NeuroRotation.updateRotation();
 
-        // 3. Строгая проверка: смотрит ли ТВОЙ прицел прямо на хитбокс
-        Vec3 eyePos = mc.player.getEyePosition(1.0f);
-        Vec3 lookVec = mc.player.getViewVector(1.0f);
-        Vec3 reachVec = eyePos.add(lookVec.scale(3.0)); 
-        AABB targetBox = target.getBoundingBox().inflate(0.05); // Без огромных зазоров
+        // 3. Проверка прицела самой игрой (если прицел не на игроке - отмена)
+        if (mc.crosshairPickEntity != target) return;
 
-        // Если луч не пересекает хитбокс — удар не пройдет
-        if (targetBox.clip(eyePos, reachVec).isEmpty()) return;
-
-        // 4. Обновляем состояние прыжка
+        // 4. Состояние прыжка
         boolean onGround = mc.player.onGround();
         boolean falling = mc.player.getDeltaMovement().y < 0 && !onGround;
         boolean movingUp = mc.player.getDeltaMovement().y > 0.05;
 
         if (onGround) {
-            hasClickedThisJump = false; // Сбрасываем клик только при приземлении
+            // Сбрасываем флаг ТОЛЬКО при приземлении
+            hasClickedThisJump = false;
         }
 
-        // В воздух вверх не бьем
+        // Если летим вверх (прыжок) - ничего не делаем
         if (movingUp) return;
 
         float progress = mc.player.getAttackStrengthScale(0.5f);
+        // Строго 89-93%
+        boolean indicatorReady = progress >= 0.89f && progress <= 0.93f;
         
-        // 5. ТОЛЬКО КРИТЫ: падаем + кулдаун 89-93% + еще не били в этом прыжке
-        if (falling && !hasClickedThisJump) {
-            if (progress >= 0.89f && progress <= 0.93f) {
-                KillAuraClicker.click();
-                hasClickedThisJump = true; // Блокируем повторный клик до приземления
+        long currentTime = System.currentTimeMillis();
+
+        // 5. ЛОГИКА УДАРА
+        // Только если падаем, кулдаун готов и мы ЕЩЕ НЕ БИЛИ в этом прыжке
+        if (falling && !hasClickedThisJump && indicatorReady) {
+            
+            // Защита от 20 CPS (глобальный кулдаун 450 мс между ударами)
+            if (currentTime - lastAttackTime > 450) {
+                
+                // 5-10 мс задержки (имитация человеческой реакции)
+                if (clickDelayTimer == 0) {
+                    clickDelayTimer = currentTime + 5 + (long)(Math.random() * 5);
+                } else if (currentTime >= clickDelayTimer) {
+                    
+                    // БЬЕМ
+                    KillAuraClicker.click();
+                    
+                    // Блокируем удар до приземления и ставим таймер
+                    hasClickedThisJump = true; 
+                    lastAttackTime = currentTime;
+                    clickDelayTimer = 0;
+                }
             }
+        } else {
+            clickDelayTimer = 0;
         }
     }
 }
