@@ -1,24 +1,27 @@
 package com.example.client.modules;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.LivingEntity;
 
 public class KillAuraClicker {
+    public static boolean isClicking = false;
+
     public static void click() {
-        if (!KillAuraBrain.shouldClick) return;
-
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (mc.player == null || mc.options == null) return;
 
-        LivingEntity target = TargetManager.getCurrentTarget();
-        if (target != null) {
-            // Бьем моментально
-            mc.gameMode.attack(mc.player, target);
-            // Взмахиваем рукой
-            mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-            
-            KillAuraBrain.shouldClick = false;
+        // Физически зажимаем ЛКМ
+        mc.options.keyAttack.setDown(true);
+        isClicking = true;
+    }
+
+    // Вызывается в следующем тике, чтобы отпустить кнопку
+    public static void releaseClick() {
+        if (isClicking) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.options != null) {
+                mc.options.keyAttack.setDown(false);
+            }
+            isClicking = false;
         }
     }
 }
