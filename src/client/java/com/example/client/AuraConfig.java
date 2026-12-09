@@ -10,16 +10,13 @@ public class AuraConfig {
     
     public static List<String> friends = new ArrayList<>();
     
-    // Кулдаун атаки 87-93% (проверяем только нижнюю границу, чтобы не пропустить)
-    public static float attackMinIndicator = 0.87f;
+    public static float attackMinIndicator = 0.89f;
     public static float attackMaxIndicator = 0.93f;
     
-    // РАДИУСЫ
-    public static double targetRange = 4.5; // Наводка (начинает вести камеру)
-    public static double attackRange = 3.0; // Удар (дистанция атаки)
+    public static double aimRange = 4.5;   // Наводка
+    public static double attackRange = 3.0; // Удар
     
     public static float gcdValue = 0.15f;
-    public static float noiseStrength = 0.4f;
 
     public static boolean isFriend(String playerName) {
         return friends.contains(playerName);
