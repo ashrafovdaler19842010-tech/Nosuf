@@ -23,19 +23,17 @@ public class KillAuraBrain {
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
 
-        // Радиус АТАКИ (3 блока)
         if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
-        // Вращаем камеру
         NeuroRotation.updateRotation();
 
-        // Строгая проверка: прицел должен быть на цели (угол < 5 градусов)
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
         Vec3 lookVec = mc.player.getViewVector(1.0f);
         Vec3 toTarget = targetPos.subtract(eyePos).normalize();
 
-        if (lookVec.dot(toTarget) < 0.995) return; 
+        // Проверка угла: 0.98 (~11 градусов). Достаточно, чтобы не бить в пустоту, но и не ждать идеального пикселя.
+        if (lookVec.dot(toTarget) < 0.98) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
         boolean falling = CombatUtil.isFalling();
@@ -52,13 +50,15 @@ public class KillAuraBrain {
 
         boolean canAttack = false;
 
-        // Криты в падении
+        // КРИТЫ (падение + кулдаун)
         if (falling && !isKnockedBack && !inWater) {
             if (!critUsedThisJump && CombatUtil.isIndicatorReady()) {
                 canAttack = true;
                 critUsedThisJump = true;
             }
-        } else if (inWater && !isKnockedBack) {
+        } 
+        // ВОДА (650-700 мс)
+        else if (inWater && !isKnockedBack) {
             long delay = 650 + (long)(Math.random() * 50);
             if (currentTime - lastWaterAttackTime >= delay) {
                 if (CombatUtil.isIndicatorReady()) {
@@ -68,7 +68,11 @@ public class KillAuraBrain {
             }
         }
 
-        if (canAttack) shouldClick = true;
+        if (canAttack) {
+            shouldClick = true;
+            KillAuraClicker.click(); // ВЫЗОВ КЛИКЕРА В ТОМ ЖЕ ТИКЕ
+        }
+        
         wasMovingUp = movingUp;
     }
 }
