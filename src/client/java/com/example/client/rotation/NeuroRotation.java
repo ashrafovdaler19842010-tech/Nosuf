@@ -27,30 +27,28 @@ public class NeuroRotation {
         float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // Если паттерна нет, или он закончился, но мы не навелись (враг убежал) -> ищем новый
+        // Ищем паттерн, если его нет или он закончился
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
-                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 25.0f)
-                    .filter(p -> Math.abs(p.startPitchDiff - currentErrorPitch) < 25.0f)
+                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 30.0f)
                     .findFirst()
                     .orElse(null);
 
-            if (activePattern != null) {
-                playIndex = 0;
-            }
+            if (activePattern != null) playIndex = 0;
         }
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            float ratioYaw = step[0];
-            float ratioPitch = step[1];
+            float deltaYaw = step[0];
+            float deltaPitch = step[1];
             
-            // Применяем записанную скорость к ТЕКУЩЕЙ разнице углов
-            float deltaYaw = currentErrorYaw * ratioYaw;
-            float deltaPitch = currentErrorPitch * ratioPitch;
+            // Применяем дельту, но мягко корректируем, если ошибка слишком большая
+            // (чтобы не улететь, если цель резко сместилась)
+            float correctionYaw = (Math.abs(currentErrorYaw) > 10.0f) ? currentErrorYaw * 0.1f : 0;
+            float correctionPitch = (Math.abs(currentErrorPitch) > 10.0f) ? currentErrorPitch * 0.1f : 0;
             
-            float newYaw = mc.player.getYRot() + deltaYaw;
-            float newPitch = mc.player.getXRot() + deltaPitch;
+            float newYaw = mc.player.getYRot() + deltaYaw + correctionYaw;
+            float newPitch = mc.player.getXRot() + deltaPitch + correctionPitch;
 
             newYaw = Math.round(newYaw / 0.15f) * 0.15f;
             newPitch = Math.round(newPitch / 0.15f) * 0.15f;
@@ -62,9 +60,9 @@ public class NeuroRotation {
 
             playIndex++;
         } else {
-            // Fallback: если паттернов нет, плавно доводим сами
-            float newYaw = mc.player.getYRot() + (currentErrorYaw * 0.45f);
-            float newPitch = mc.player.getXRot() + (currentErrorPitch * 0.45f);
+            // Fallback: быстрый аим, если паттернов нет
+            float newYaw = mc.player.getYRot() + (currentErrorYaw * 0.5f);
+            float newPitch = mc.player.getXRot() + (currentErrorPitch * 0.5f);
             
             newYaw = Math.round(newYaw / 0.15f) * 0.15f;
             newPitch = Math.round(newPitch / 0.15f) * 0.15f;
