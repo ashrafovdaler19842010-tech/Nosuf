@@ -36,15 +36,8 @@ public class AimRecorder {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File PATTERN_FILE = new File(Minecraft.getInstance().gameDirectory, "config/nosuf/aim_patterns.json");
 
-    public static void init() {
-        loadFromFile();
-    }
-
-    public static void clearAll() {
-        patterns.clear();
-        currentPattern = null;
-        saveToFile();
-    }
+    public static void init() { loadFromFile(); }
+    public static void clearAll() { patterns.clear(); currentPattern = null; saveToFile(); }
 
     public static void tick() {
         if (!isRecording) return;
@@ -67,7 +60,8 @@ public class AimRecorder {
         if (mc.options.keyAttack.isDown()) {
             lastAttackTime = System.currentTimeMillis();
         }
-        boolean recentlyAttacked = (System.currentTimeMillis() - lastAttackTime) < 2000;
+        // 1.5 секунды после последнего клика
+        boolean recentlyAttacked = (System.currentTimeMillis() - lastAttackTime) < 1500;
 
         Player nearestPlayer = mc.level.players().stream()
                 .filter(p -> p != mc.player && p.distanceToSqr(mc.player) < 25.0)
@@ -89,19 +83,15 @@ public class AimRecorder {
             } else {
                 float deltaYaw = currentDiffYaw - lastYaw;
                 float deltaPitch = currentDiffPitch - lastPitch;
-                
                 currentPattern.addStep(deltaYaw, deltaPitch);
-                
                 lastYaw = currentDiffYaw;
                 lastPitch = currentDiffPitch;
             }
-            
             lastStepTime = System.currentTimeMillis();
-            
         } else {
             if (currentPattern != null) {
-                if (System.currentTimeMillis() - lastStepTime > 2000) {
-                    // Убрана проверка на близость к цели. Сохраняем любой бой.
+                // Сохраняем через 1 секунду после последнего клика
+                if (System.currentTimeMillis() - lastStepTime > 1000) {
                     if (currentPattern.steps.size() > 5) {
                         patterns.add(currentPattern);
                         saveToFile();
@@ -146,9 +136,7 @@ public class AimRecorder {
             try (FileWriter writer = new FileWriter(PATTERN_FILE)) {
                 GSON.toJson(patterns, writer);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        } catch (Exception e) { e.printStackTrace(); }
     }
 
     private static void loadFromFile() {
@@ -157,14 +145,10 @@ public class AimRecorder {
                 Type listType = new TypeToken<ArrayList<AimPattern>>(){}.getType();
                 try (FileReader reader = new FileReader(PATTERN_FILE)) {
                     List<AimPattern> loaded = GSON.fromJson(reader, listType);
-                    if (loaded != null) {
-                        patterns = loaded;
-                    }
+                    if (loaded != null) patterns = loaded;
                 }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        } catch (Exception e) { e.printStackTrace(); }
     }
 
     private static float getIdealYaw(Player target) {
