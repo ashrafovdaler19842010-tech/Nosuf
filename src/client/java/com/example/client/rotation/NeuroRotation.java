@@ -11,6 +11,12 @@ public class NeuroRotation {
     private static AimPattern activePattern = null;
     private static int playIndex = 0;
 
+    // Скорости из Doomsday
+    private static final float YAW_SPEED_1 = 0.35f; // У цели
+    private static final float YAW_SPEED_2 = 0.85f; // Далеко
+    private static final float PITCH_SPEED_1 = 0.25f;
+    private static final float PITCH_SPEED_2 = 0.65f;
+
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -21,40 +27,39 @@ public class NeuroRotation {
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
 
-        double dx = targetPos.x - eyePos.x;
-        double dy = targetPos.y - eyePos.y;
-        double dz = targetPos.z - eyePos.z;
-        double dist = Math.sqrt(dx * dx + dz * dz);
-
-        float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
-        float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
+        float idealYaw = (float) (Math.toDegrees(Math.atan2(targetPos.z - eyePos.z, targetPos.x - eyePos.x)) - 90.0F);
+        float idealPitch = (float) (-Math.toDegrees(Math.atan2(targetPos.y - eyePos.y, Math.sqrt(Math.pow(targetPos.x - eyePos.x, 2) + Math.pow(targetPos.z - eyePos.z, 2)))));
 
         float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // 1. БАЗОВЫЙ АИМ (очень быстрый, чтобы всегда попадать)
-        float deltaYaw = currentErrorYaw * 0.65f;
-        float deltaPitch = currentErrorPitch * 0.55f;
+        // 1. Базовый аим (математика)
+        float deltaYaw = 0, deltaPitch = 0;
+        float absYaw = Math.abs(currentErrorYaw);
+        float absPitch = Math.abs(currentErrorPitch);
+        
+        float speedYaw = Mth.lerp(Math.min(absYaw / 30.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
+        float speedPitch = Mth.lerp(Math.min(absPitch / 15.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
+        
+        deltaYaw += currentErrorYaw * speedYaw;
+        deltaPitch += currentErrorPitch * speedPitch;
 
-        // 2. ТВОИ ПАТТЕРНЫ (добавляют стиль, но не уводят от центра)
+        // 2. Паттерны (нейро)
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
+            // Рандомизация: иногда берем не самый похожий, чтобы не палиться
             activePattern = AimRecorder.patterns.stream()
-                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 25.0f)
+                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 40.0f)
                     .findFirst().orElse(null);
             if (activePattern != null) playIndex = 0;
         }
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            // Ограничиваем паттерн микро-движением (до 0.3 градуса)
-            deltaYaw += Mth.clamp(step[0], -0.3f, 0.3f);
-            deltaPitch += Mth.clamp(step[1], -0.3f, 0.3f);
+            // Ускоряем паттерн в 1.5 раза
+            deltaYaw += step[0] * 1.5f;
+            // Паттерн не трогает Pitch, чтобы не улететь
             playIndex++;
         }
-
-        // 3. Микро-рандом
-        deltaYaw += (float) ((Math.random() - 0.5) * 0.15f);
-        deltaPitch += (float) ((Math.random() - 0.5) * 0.15f);
 
         float newYaw = mc.player.getYRot() + deltaYaw;
         float newPitch = mc.player.getXRot() + deltaPitch;
