@@ -7,7 +7,6 @@ import com.example.client.rotation.NeuroRotation;
 import com.example.client.util.ChatCommandHandler;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -18,29 +17,12 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        AimRecorder.init(); // Загружаем паттерны из файла при старте!
+        AimRecorder.init();
         ChatCommandHandler.init();
-
-        ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
-            String msg = message.trim();
-            Minecraft mc = Minecraft.getInstance();
-            if (msg.startsWith("(") && msg.endsWith(")")) {
-                String cmd = msg.substring(1, msg.length() - 1).trim();
-                String[] args = cmd.split(" ");
-                if (args.length >= 2 && args[0].equalsIgnoreCase("client") && args[1].equalsIgnoreCase("off")) {
-                    AuraConfig.enabled = false;
-                    if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§c[Optimizer] Модуль Aura выключен."));
-                    return false;
-                }
-                return false;
-            }
-            return true;
-        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
-            // Вызов тика записи
             AimRecorder.tick();
 
             while (AuraConfig.auraBind.consumeClick()) {
