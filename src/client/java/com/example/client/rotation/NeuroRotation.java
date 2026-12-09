@@ -10,7 +10,6 @@ import net.minecraft.world.phys.Vec3;
 public class NeuroRotation {
     private static AimPattern activePattern = null;
     private static int playIndex = 0;
-    private static float transitionFactor = 0.0f; 
 
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
@@ -33,11 +32,14 @@ public class NeuroRotation {
         float errorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float errorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // 1. Ассист (по X работает всегда, по Y спасает от неба)
-        float assistYaw = errorYaw * 0.5f; 
-        float assistPitch = (Math.abs(errorPitch) > 30.0f) ? errorPitch * 0.5f : 0.0f;
+        // 1. БАЗОВЫЙ АИМ (Doomsday) - делает 80% работы
+        float yawSpeed = (Math.abs(errorYaw) > 20.0f) ? 0.85f : 0.35f;
+        float pitchSpeed = (Math.abs(errorPitch) > 15.0f) ? 0.65f : 0.25f;
+        
+        float assistYaw = errorYaw * yawSpeed;
+        float assistPitch = errorPitch * pitchSpeed;
 
-        // 2. Паттерны
+        // 2. ПАТТЕРНЫ - делают 20% (добавляют твой стиль)
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
                     .filter(p -> Math.abs(p.startYawDiff - errorYaw) < 20.0f)
@@ -50,38 +52,27 @@ public class NeuroRotation {
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            patternYaw = step[0] * 1.5f; 
-            patternPitch = step[1] * 1.5f;
+            patternYaw = step[0];
+            patternPitch = step[1];
             playIndex++;
-            transitionFactor = Mth.lerp(0.1f, transitionFactor, 1.0f);
-        } else {
-            transitionFactor = Mth.lerp(0.15f, transitionFactor, 0.0f);
         }
 
-        // 3. Смешивание
-        float finalDeltaYaw = Mth.lerp(transitionFactor, assistYaw, patternYaw);
-        float finalDeltaPitch = Mth.lerp(transitionFactor, assistPitch, patternPitch);
+        // Смешиваем: 80% Думик + 20% Паттерн
+        float finalYaw = mc.player.getYRot() + (assistYaw * 0.8f) + (patternYaw * 0.2f);
+        float finalPitch = mc.player.getXRot() + (assistPitch * 0.8f) + (patternPitch * 0.2f);
 
-        if (Math.abs(errorYaw) < 2.0f && Math.abs(errorPitch) < 2.0f) {
-            finalDeltaYaw += (float)((Math.random() - 0.5) * 0.2f);
-            finalDeltaPitch += (float)((Math.random() - 0.5) * 0.2f);
-        }
+        // GCD-фикс
+        finalYaw = Math.round(finalYaw / 0.15f) * 0.15f;
+        finalPitch = Math.round(finalPitch / 0.15f) * 0.15f;
 
-        float newYaw = mc.player.getYRot() + finalDeltaYaw;
-        float newPitch = mc.player.getXRot() + finalDeltaPitch;
-
-        newYaw = Math.round(newYaw / 0.15f) * 0.15f;
-        newPitch = Math.round(newPitch / 0.15f) * 0.15f;
-
-        mc.player.setYRot(newYaw);
-        mc.player.setXRot(Mth.clamp(newPitch, -90.0f, 90.0f));
-        mc.player.yBodyRot = newYaw;
-        mc.player.yHeadRot = newYaw;
+        mc.player.setYRot(finalYaw);
+        mc.player.setXRot(Mth.clamp(finalPitch, -90.0f, 90.0f));
+        mc.player.yBodyRot = finalYaw;
+        mc.player.yHeadRot = finalYaw;
     }
 
     public static void reset() {
         activePattern = null;
         playIndex = 0;
-        transitionFactor = 0.0f;
     }
 }
