@@ -5,16 +5,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 
 public class KillAuraClicker {
-    public static void click() {
+    public static void click(LivingEntity target) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (mc.player == null || mc.level == null || mc.gameMode == null || target == null) return;
 
-        LivingEntity target = TargetManager.getCurrentTarget();
+        // Наносим урон напрямую, без имитации зажатия кнопки
+        mc.gameMode.attack(mc.player, target);
         
-        // Строго 3 блока в момент удара
-        if (target != null && mc.player.distanceToSqr(target) <= 9.0) {
-            mc.gameMode.attack(mc.player, target);
-            mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-        }
+        // Взмахиваем рукой
+        mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
     }
 }
