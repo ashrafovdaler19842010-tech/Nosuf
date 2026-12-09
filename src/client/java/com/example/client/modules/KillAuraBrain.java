@@ -23,18 +23,19 @@ public class KillAuraBrain {
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
 
-        // Радиус АТАКИ (3 блока) — проверка перед ударом
+        // Радиус АТАКИ (3 блока)
         if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
+        // Вращаем камеру
         NeuroRotation.updateRotation();
 
+        // Строгая проверка: прицел должен быть на цели (угол < 5 градусов)
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
         Vec3 lookVec = mc.player.getViewVector(1.0f);
         Vec3 toTarget = targetPos.subtract(eyePos).normalize();
 
-        // Мягкая проверка угла (не блокирует удар, если аим чуть отстаёт)
-        if (lookVec.dot(toTarget) < 0.8) return;
+        if (lookVec.dot(toTarget) < 0.995) return; 
 
         boolean movingUp = CombatUtil.isMovingUp();
         boolean falling = CombatUtil.isFalling();
