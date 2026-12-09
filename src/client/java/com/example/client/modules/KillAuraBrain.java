@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
 
 public class KillAuraBrain {
     public static boolean shouldClick = false;
-    
+
     private static boolean critUsedThisJump = false;
     private static boolean isKnockedBack = false;
     private static boolean wasMovingUp = false;
@@ -18,22 +18,22 @@ public class KillAuraBrain {
     public static void tick() {
         shouldClick = false;
         Minecraft mc = Minecraft.getInstance();
-        
         if (mc.player == null || !AuraConfig.enabled) return;
 
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
-        
+
+        // Радиус АТАКИ (3 блока) — проверка перед ударом
         if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
-        // ВЫЗОВ НЕЙРО-РОТАЦИИ ВМЕСТО ОБЫЧНОЙ
         NeuroRotation.updateRotation();
 
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
         Vec3 lookVec = mc.player.getViewVector(1.0f);
         Vec3 toTarget = targetPos.subtract(eyePos).normalize();
-        
+
+        // Мягкая проверка угла (не блокирует удар, если аим чуть отстаёт)
         if (lookVec.dot(toTarget) < 0.8) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
@@ -47,17 +47,15 @@ public class KillAuraBrain {
         if (CombatUtil.isRecentlyHurt() && movingUp) isKnockedBack = true;
         if (falling || !movingUp) isKnockedBack = false;
 
-        if (movingUp) {
-            wasMovingUp = true;
-            return; 
-        }
+        if (movingUp) { wasMovingUp = true; return; }
 
         boolean canAttack = false;
 
+        // Криты в падении
         if (falling && !isKnockedBack && !inWater) {
             if (!critUsedThisJump && CombatUtil.isIndicatorReady()) {
                 canAttack = true;
-                critUsedThisJump = true; 
+                critUsedThisJump = true;
             }
         } else if (inWater && !isKnockedBack) {
             long delay = 650 + (long)(Math.random() * 50);
@@ -70,7 +68,6 @@ public class KillAuraBrain {
         }
 
         if (canAttack) shouldClick = true;
-        
         wasMovingUp = movingUp;
     }
 }
