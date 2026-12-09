@@ -10,12 +10,7 @@ import net.minecraft.world.phys.Vec3;
 public class NeuroRotation {
     private static AimPattern activePattern = null;
     private static int playIndex = 0;
-
-    // Скорости из Doomsday
-    private static final float YAW_SPEED_1 = 0.35f; // У цели
-    private static final float YAW_SPEED_2 = 0.85f; // Далеко
-    private static final float PITCH_SPEED_1 = 0.25f;
-    private static final float PITCH_SPEED_2 = 0.65f;
+    private static float transitionFactor = 0.0f; 
 
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
@@ -27,42 +22,53 @@ public class NeuroRotation {
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
 
-        float idealYaw = (float) (Math.toDegrees(Math.atan2(targetPos.z - eyePos.z, targetPos.x - eyePos.x)) - 90.0F);
-        float idealPitch = (float) (-Math.toDegrees(Math.atan2(targetPos.y - eyePos.y, Math.sqrt(Math.pow(targetPos.x - eyePos.x, 2) + Math.pow(targetPos.z - eyePos.z, 2)))));
+        double dx = targetPos.x - eyePos.x;
+        double dy = targetPos.y - eyePos.y;
+        double dz = targetPos.z - eyePos.z;
+        double dist = Math.sqrt(dx * dx + dz * dz);
 
-        float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
-        float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
+        float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+        float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
 
-        // 1. Базовый аим (математика)
-        float deltaYaw = 0, deltaPitch = 0;
-        float absYaw = Math.abs(currentErrorYaw);
-        float absPitch = Math.abs(currentErrorPitch);
-        
-        float speedYaw = Mth.lerp(Math.min(absYaw / 30.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
-        float speedPitch = Mth.lerp(Math.min(absPitch / 15.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
-        
-        deltaYaw += currentErrorYaw * speedYaw;
-        deltaPitch += currentErrorPitch * speedPitch;
+        float errorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
+        float errorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // 2. Паттерны (нейро)
+        // 1. Ассист (по X работает всегда, по Y спасает от неба)
+        float assistYaw = errorYaw * 0.5f; 
+        float assistPitch = (Math.abs(errorPitch) > 30.0f) ? errorPitch * 0.5f : 0.0f;
+
+        // 2. Паттерны
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
-            // Рандомизация: иногда берем не самый похожий, чтобы не палиться
             activePattern = AimRecorder.patterns.stream()
-                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 40.0f)
+                    .filter(p -> Math.abs(p.startYawDiff - errorYaw) < 20.0f)
                     .findFirst().orElse(null);
             if (activePattern != null) playIndex = 0;
         }
 
+        float patternYaw = 0.0f;
+        float patternPitch = 0.0f;
+
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            // Ускоряем паттерн в 1.5 раза
-            deltaYaw += step[0] * 1.5f;
-            // Паттерн не трогает Pitch, чтобы не улететь
+            patternYaw = step[0] * 1.5f; 
+            patternPitch = step[1] * 1.5f;
             playIndex++;
+            transitionFactor = Mth.lerp(0.1f, transitionFactor, 1.0f);
+        } else {
+            transitionFactor = Mth.lerp(0.15f, transitionFactor, 0.0f);
         }
 
-        float newYaw = mc.player.getYRot() + deltaYaw;
-        float newPitch = mc.player.getXRot() + deltaPitch;
+        // 3. Смешивание
+        float finalDeltaYaw = Mth.lerp(transitionFactor, assistYaw, patternYaw);
+        float finalDeltaPitch = Mth.lerp(transitionFactor, assistPitch, patternPitch);
+
+        if (Math.abs(errorYaw) < 2.0f && Math.abs(errorPitch) < 2.0f) {
+            finalDeltaYaw += (float)((Math.random() - 0.5) * 0.2f);
+            finalDeltaPitch += (float)((Math.random() - 0.5) * 0.2f);
+        }
+
+        float newYaw = mc.player.getYRot() + finalDeltaYaw;
+        float newPitch = mc.player.getXRot() + finalDeltaPitch;
 
         newYaw = Math.round(newYaw / 0.15f) * 0.15f;
         newPitch = Math.round(newPitch / 0.15f) * 0.15f;
@@ -76,5 +82,6 @@ public class NeuroRotation {
     public static void reset() {
         activePattern = null;
         playIndex = 0;
+        transitionFactor = 0.0f;
     }
 }
