@@ -11,11 +11,11 @@ public class NeuroRotation {
     private static AimPattern activePattern = null;
     private static int playIndex = 0;
 
-    // Скорости аим-ассиста (как в Doomsday)
-    private static final float YAW_SPEED_1 = 0.35f; // Плавно у цели
-    private static final float YAW_SPEED_2 = 0.75f; // Быстро при большом угле
-    private static final float PITCH_SPEED_1 = 0.30f;
-    private static final float PITCH_SPEED_2 = 0.65f;
+    // Увеличенные скорости
+    private static final float YAW_SPEED_1 = 0.45f;
+    private static final float YAW_SPEED_2 = 0.85f;
+    private static final float PITCH_SPEED_1 = 0.35f;
+    private static final float PITCH_SPEED_2 = 0.75f;
 
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
@@ -38,23 +38,21 @@ public class NeuroRotation {
         float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // --- 1. АИМ-АССИСТ (основная наводка) ---
         float absYaw = Math.abs(currentErrorYaw);
         float absPitch = Math.abs(currentErrorPitch);
 
-        // Плавная интерполяция скорости (Speed 1 -> Speed 2)
-        float speedYaw = Mth.lerp(Math.min(absYaw / 30.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
-        float speedPitch = Mth.lerp(Math.min(absPitch / 20.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
+        // Динамическая скорость (очень быстро издалека, плавно вблизи)
+        float speedYaw = Mth.lerp(Math.min(absYaw / 25.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
+        float speedPitch = Mth.lerp(Math.min(absPitch / 15.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
 
         float assistYaw = currentErrorYaw * speedYaw;
         float assistPitch = currentErrorPitch * speedPitch;
 
-        // --- 2. ПАТТЕРН (только микро-шум для человечности) ---
+        // Паттерны добавляют микро-шум (до 0.5 градуса)
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
                     .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 30.0f)
-                    .findFirst()
-                    .orElse(null);
+                    .findFirst().orElse(null);
             if (activePattern != null) playIndex = 0;
         }
 
@@ -63,16 +61,16 @@ public class NeuroRotation {
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            // Берем записанную дельту, но ограничиваем ее до 1 градуса (шум)
-            float noiseYaw = Mth.clamp(step[0], -1.0f, 1.0f);
-            float noisePitch = Mth.clamp(step[1], -1.0f, 1.0f);
-            
-            finalDeltaYaw += noiseYaw * 0.5f;
-            finalDeltaPitch += noisePitch * 0.5f;
+            finalDeltaYaw += Mth.clamp(step[0], -0.5f, 0.5f);
+            finalDeltaPitch += Mth.clamp(step[1], -0.5f, 0.5f);
             playIndex++;
         }
 
-        // --- 3. ПРИМЕНЕНИЕ + GCD ---
+        // ОБХОД: ShortStop (3% шанс пропустить тик)
+        if (Math.random() < 0.03 && absYaw > 5.0f) {
+            return; 
+        }
+
         float newYaw = mc.player.getYRot() + finalDeltaYaw;
         float newPitch = mc.player.getXRot() + finalDeltaPitch;
 
