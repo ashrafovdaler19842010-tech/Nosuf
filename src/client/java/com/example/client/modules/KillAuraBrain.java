@@ -19,8 +19,10 @@ public class KillAuraBrain {
 
         if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
+        // Ротация
         NeuroRotation.updateRotation();
 
+        // Проверка, что прицел на игроке
         if (!isLookingAt(target)) return;
 
         boolean onGround = mc.player.onGround();
@@ -31,22 +33,21 @@ public class KillAuraBrain {
         if (movingUp) return;
 
         float progress = mc.player.getAttackStrengthScale(0.5f);
-        boolean ready = progress >= AuraConfig.attackMinIndicator && progress <= AuraConfig.attackMaxIndicator;
+        boolean ready = progress >= 0.89f && progress <= 0.93f;
 
         if (falling && !hasAttackedThisJump && ready) {
             
-            // Сброс спринта для обхода FunTime
+            // Сброс спринта
             boolean wasSprinting = mc.player.isSprinting();
             if (wasSprinting) mc.player.setSprinting(false);
 
-            // Задержка 1-10 мс
+            // Задержка 1-10 мс с проверкой каждый мс
             long delay = 1 + (long)(Math.random() * 9);
             long start = System.currentTimeMillis();
-            boolean success = false;
-            
+            boolean success = true;
+
             while (System.currentTimeMillis() - start < delay) {
-                if (!isLookingAt(target)) break; // Проверка каждый мс
-                success = true;
+                if (!isLookingAt(target)) { success = false; break; }
                 try { Thread.sleep(1); } catch (InterruptedException ignored) {}
             }
 
@@ -63,7 +64,7 @@ public class KillAuraBrain {
         Minecraft mc = Minecraft.getInstance();
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 lookVec = mc.player.calculateViewVector(mc.player.getXRot(), mc.player.getYRot());
-        Vec3 reachVec = eyePos.add(lookVec.scale(AuraConfig.attackRange));
+        Vec3 reachVec = eyePos.add(lookVec.scale(3.0)); 
         AABB targetBox = target.getBoundingBox().inflate(0.1);
         return !targetBox.clip(eyePos, reachVec).isEmpty();
     }
