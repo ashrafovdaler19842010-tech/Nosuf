@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -23,73 +22,88 @@ public class AimRecorder {
     
     private static AimPattern currentPattern = null;
     private static long lastSoundTime = 0;
-    private static float recordingAngleOffset = 30.0f; // Начинаем с 30 градусов
+    private static float recordingAngleOffset = 30.0f;
     private static boolean waitingForHit = false;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File PATTERN_FILE = new File(Minecraft.getInstance().gameDirectory, "config/nosuf/aim_patterns.json");
 
-    public static void init() { loadFromFile(); }
-    public static void clearAll() { patterns.clear(); currentPattern = null; recordingAngleOffset = 30f; saveToFile(); }
+    public static void init() { 
+        try {
+            loadFromFile();
+        } catch (Exception e) {
+            System.out.println("[Neuro] Ошибка загрузки паттернов: " + e.getMessage());
+        }
+    }
+
+    public static void clearAll() { 
+        patterns.clear(); 
+        currentPattern = null; 
+        recordingAngleOffset = 30f; 
+        saveToFile(); 
+    }
 
     public static void tick() {
         if (!isRecording) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        Player nearestPlayer = mc.level.players().stream()
-                .filter(p -> p != mc.player && p.distanceToSqr(mc.player) < 25.0)
-                .min((a, b) -> Double.compare(a.distanceToSqr(mc.player), b.distanceToSqr(mc.player)))
-                .orElse(null);
+        try {
+            Player nearestPlayer = mc.level.players().stream()
+                    .filter(p -> p != mc.player && p.distanceToSqr(mc.player) < 25.0)
+                    .min((a, b) -> Double.compare(a.distanceToSqr(mc.player), b.distanceToSqr(mc.player)))
+                    .orElse(null);
 
-        if (nearestPlayer == null) return;
+            if (nearestPlayer == null) return;
 
-        float idealYaw = getIdealYaw(nearestPlayer);
-        
-        // Если мы ждем удар, и игрок начал двигать мышкой -> записываем
-        if (waitingForHit) {
-            float currentDiffYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
+            float idealYaw = getIdealYaw(nearestPlayer);
             
-            if (currentPattern == null) {
-                currentPattern = new AimPattern(currentDiffYaw, 0);
-            } else {
-                float lastDiff = currentPattern.steps.get(currentPattern.steps.size() - 1)[0];
-                currentPattern.addStep(currentDiffYaw - lastDiff, 0);
-            }
+            if (waitingForHit) {
+                float currentDiffYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
+                
+                if (currentPattern == null) {
+                    currentPattern = new AimPattern(currentDiffYaw, 0);
+                } else {
+                    float lastDiff = currentPattern.steps.get(currentPattern.steps.size() - 1)[0];
+                    currentPattern.addStep(currentDiffYaw - lastDiff, 0);
+                }
 
-            // Если игрок ударил
-            if (mc.options.keyAttack.isDown()) {
-                if (currentPattern.steps.size() > 3) {
-                    patterns.add(currentPattern);
-                    saveToFile();
-                    mc.player.sendSystemMessage(Component.literal("§a[Neuro] Паттерн для угла " + (int)recordingAngleOffset + "° сохранен!"));
-                    playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5f);
-                    
-                    // Переход на следующий угол
-                    recordingAngleOffset += 30.0f;
-                    if (recordingAngleOffset > 180.0f) {
-                        stopRecording();
-                        mc.player.sendSystemMessage(Component.literal("§6[Neuro] Все углы (30-180) записаны!"));
-                        return;
+                if (mc.options.keyAttack.isDown()) {
+                    if (currentPattern.steps.size() > 3) {
+                        patterns.add(currentPattern);
+                        saveToFile();
+                        mc.player.sendSystemMessage(Component.literal("§a[Neuro] Паттерн для угла " + (int)recordingAngleOffset + "° сохранен!"));
+                        playSafeSound(mc, true);
+                        
+                        recordingAngleOffset += 30.0f;
+                        if (recordingAngleOffset > 180.0f) {
+                            stopRecording();
+                            mc.player.sendSystemMessage(Component.literal("§6[Neuro] Все углы (30-180) записаны!"));
+                            return;
+                        }
+                        
+                        // Безопасный поворот головы
+                        mc.player.setYRot(idealYaw + recordingAngleOffset);
+                        mc.player.setXRot(0);
                     }
-                    // Принудительно крутим голову на новый угол
+                    currentPattern = null;
+                    waitingForHit = true;
+                    lastSoundTime = System.currentTimeMillis();
+                }
+            } else {
+                if (System.currentTimeMillis() - lastSoundTime > 1000) {
                     mc.player.setYRot(idealYaw + recordingAngleOffset);
                     mc.player.setXRot(0);
+                    mc.player.sendSystemMessage(Component.literal("§e[Neuro] Поверни на игрока и ударь! Угол: " + (int)recordingAngleOffset + "°"));
+                    playSafeSound(mc, false);
+                    waitingForHit = true;
+                    lastSoundTime = System.currentTimeMillis();
                 }
-                currentPattern = null;
-                waitingForHit = true;
-                lastSoundTime = System.currentTimeMillis();
             }
-        } else {
-            // Принудительно ставим голову в нужный угол для начала
-            if (System.currentTimeMillis() - lastSoundTime > 1000) {
-                mc.player.setYRot(idealYaw + recordingAngleOffset);
-                mc.player.setXRot(0);
-                mc.player.sendSystemMessage(Component.literal("§e[Neuro] Поверни на игрока и ударь! Угол: " + (int)recordingAngleOffset + "°"));
-                playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 1.5f);
-                waitingForHit = true;
-                lastSoundTime = System.currentTimeMillis();
-            }
+        } catch (Exception e) {
+            // Если что-то пошло не так, отключаем запись, чтобы игра не крашнулась
+            stopRecording();
+            if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§c[Neuro] Ошибка записи: " + e.getMessage()));
         }
     }
 
@@ -98,18 +112,26 @@ public class AimRecorder {
         recordingAngleOffset = 30.0f;
         waitingForHit = false;
         currentPattern = null;
-        playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) playSafeSound(mc, true);
     }
 
     public static void stopRecording() {
         isRecording = false;
         waitingForHit = false;
         currentPattern = null;
-        playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) playSafeSound(mc, false);
     }
 
-    private static void playSound(net.minecraft.sounds.SoundEvent sound, float pitch) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, 1.0f));
+    // Безопасный звук (через игрока, а не SoundManager)
+    private static void playSafeSound(Minecraft mc, boolean isStart) {
+        if (mc.player == null) return;
+        if (isStart) {
+            mc.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.0f);
+        } else {
+            mc.player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.5f, 0.5f);
+        }
     }
 
     private static void saveToFile() {
@@ -118,7 +140,9 @@ public class AimRecorder {
             try (FileWriter writer = new FileWriter(PATTERN_FILE)) {
                 GSON.toJson(patterns, writer);
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { 
+            e.printStackTrace(); 
+        }
     }
 
     private static void loadFromFile() {
@@ -130,7 +154,9 @@ public class AimRecorder {
                     if (loaded != null) patterns = loaded;
                 }
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { 
+            e.printStackTrace(); 
+        }
     }
 
     private static float getIdealYaw(Player target) {
