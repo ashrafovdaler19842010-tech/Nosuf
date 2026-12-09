@@ -13,22 +13,24 @@ public class KillAuraBrain {
     private static boolean isKnockedBack = false;
     private static boolean wasMovingUp = false;
     private static long lastWaterAttackTime = 0;
+    private static long clickDelayTimer = 0;
 
     public static void tick() {
         shouldClick = false;
+        // Отпускаем ЛКМ, если зажали в прошлом тике
+        KillAuraClicker.releaseClick();
+
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !AuraConfig.enabled) return;
 
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
 
-        // Радиус АТАКИ (3 блока) - если дальше, не бьем
+        // Радиус АТАКИ (3 блока)
         if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
-        // Вращаем камеру (целимся в центр)
         NeuroRotation.updateRotation();
 
-        // Мгновенная проверка, что игра видит хитбокс под прицелом
         if (mc.crosshairPickEntity != target) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
@@ -44,29 +46,33 @@ public class KillAuraBrain {
 
         if (movingUp) { wasMovingUp = true; return; }
 
-        boolean canAttack = false;
+        boolean conditionsMet = false;
 
-        // КРИТЫ (падение + кулдаун 87+)
         if (falling && !isKnockedBack && !inWater) {
             if (!critUsedThisJump && CombatUtil.isIndicatorReady()) {
-                canAttack = true;
-                critUsedThisJump = true;
+                conditionsMet = true;
             }
-        } 
-        // ВОДА (кулдаун 87+ и задержка 650-700 мс)
-        else if (inWater && !isKnockedBack) {
+        } else if (inWater && !isKnockedBack) {
             long delay = 650 + (long)(Math.random() * 50);
-            if (currentTime - lastWaterAttackTime >= delay) {
-                if (CombatUtil.isIndicatorReady()) {
-                    canAttack = true;
-                    lastWaterAttackTime = currentTime;
-                }
+            if (currentTime - lastWaterAttackTime >= delay && CombatUtil.isIndicatorReady()) {
+                conditionsMet = true;
             }
         }
 
-        if (canAttack) {
-            shouldClick = true;
-            KillAuraClicker.click(); // 0 мс задержки
+        // Рандомизация кулдауна: ждем 1-3 тика после 87%
+        if (conditionsMet) {
+            if (clickDelayTimer == 0) {
+                clickDelayTimer = System.currentTimeMillis() + (long)(Math.random() * 100); // 0-100мс
+            } else if (currentTime >= clickDelayTimer) {
+                shouldClick = true;
+                KillAuraClicker.click(); // Зажимаем ЛКМ
+                clickDelayTimer = 0;
+
+                if (falling) critUsedThisJump = true;
+                if (inWater) lastWaterAttackTime = currentTime;
+            }
+        } else {
+            clickDelayTimer = 0;
         }
         
         wasMovingUp = movingUp;
