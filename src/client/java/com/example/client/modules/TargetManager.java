@@ -17,6 +17,7 @@ public class TargetManager {
         if (mc.player == null || mc.level == null) return;
 
         if (currentTarget != null) {
+            // Удержание цели в радиусе НАВОДКИ (4.5)
             double distSq = mc.player.distanceToSqr(currentTarget);
             if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.targetRange * AuraConfig.targetRange) {
                 currentTarget = null;
@@ -39,18 +40,13 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // CLOSEST ANGLE: Ищем ближайшую точку к глазу, но по Y не ниже груди (70% высоты)
+    // Строго центр хитбокса (X, Z) и уровень груди (70% по Y)
     public static Vec3 getClosestHitboxPoint(LivingEntity target, Vec3 eyesPos) {
         AABB box = target.getBoundingBox();
+        double centerX = (box.minX + box.maxX) / 2.0;
+        double centerZ = (box.minZ + box.maxZ) / 2.0;
+        double targetY = box.minY + (box.maxY - box.minY) * 0.7;
         
-        // Ближайшая точка к глазам
-        double closestX = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
-        double closestZ = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
-        
-        // Высота: берем самую близкую, но если она ниже 70% (грудь), поднимаем до груди
-        double targetY = Math.max(box.minY + (box.maxY - box.minY) * 0.7, Math.min(eyesPos.y, box.maxY));
-        targetY = Math.min(targetY, box.maxY - 0.1); // Не смотрим в самую макушку
-        
-        return new Vec3(closestX, targetY, closestZ);
+        return new Vec3(centerX, targetY, centerZ);
     }
 }
