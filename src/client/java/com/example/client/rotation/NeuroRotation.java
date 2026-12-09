@@ -11,13 +11,11 @@ public class NeuroRotation {
     private static AimPattern activePattern = null;
     private static int playIndex = 0;
 
-    // Скорости аим-ассиста (как в LiquidBounce / Doomsday)
-    private static final float YAW_SPEED_1 = 0.25f; // Медленно (у цели)
-    private static final float YAW_SPEED_2 = 0.65f; // Быстро (большой угол)
-    private static final float PITCH_SPEED_1 = 0.20f;
-    private static final float PITCH_SPEED_2 = 0.55f;
-
-    private static final float ANGLE_THRESHOLD = 15.0f; // Граница переключения скоростей
+    // Скорости аим-ассиста (как в Doomsday)
+    private static final float YAW_SPEED_1 = 0.35f; // Плавно у цели
+    private static final float YAW_SPEED_2 = 0.75f; // Быстро при большом угле
+    private static final float PITCH_SPEED_1 = 0.30f;
+    private static final float PITCH_SPEED_2 = 0.65f;
 
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
@@ -40,7 +38,18 @@ public class NeuroRotation {
         float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // --- 1. ПАТТЕРНЫ (твой стиль) ---
+        // --- 1. АИМ-АССИСТ (основная наводка) ---
+        float absYaw = Math.abs(currentErrorYaw);
+        float absPitch = Math.abs(currentErrorPitch);
+
+        // Плавная интерполяция скорости (Speed 1 -> Speed 2)
+        float speedYaw = Mth.lerp(Math.min(absYaw / 30.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
+        float speedPitch = Mth.lerp(Math.min(absPitch / 20.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
+
+        float assistYaw = currentErrorYaw * speedYaw;
+        float assistPitch = currentErrorPitch * speedPitch;
+
+        // --- 2. ПАТТЕРН (только микро-шум для человечности) ---
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
                     .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 30.0f)
@@ -49,41 +58,24 @@ public class NeuroRotation {
             if (activePattern != null) playIndex = 0;
         }
 
-        // --- 2. АИМ-АССИСТ (математическая доводка) ---
-        float assistYaw, assistPitch;
-
-        // Speed 1 / Speed 2: если ошибка большая — быстрее, если маленькая — плавнее
-        float absYaw = Math.abs(currentErrorYaw);
-        float absPitch = Math.abs(currentErrorPitch);
-
-        float speedYaw = (absYaw > ANGLE_THRESHOLD) ? YAW_SPEED_2 : YAW_SPEED_1;
-        float speedPitch = (absPitch > ANGLE_THRESHOLD) ? PITCH_SPEED_2 : PITCH_SPEED_1;
-
-        // Плавно интерполируем скорости для естественности
-        speedYaw = Mth.lerp(Math.min(absYaw / 45.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
-        speedPitch = Mth.lerp(Math.min(absPitch / 30.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
-
-        assistYaw = currentErrorYaw * speedYaw;
-        assistPitch = currentErrorPitch * speedPitch;
-
-        // --- 3. СМЕШИВАНИЕ ---
         float finalDeltaYaw = assistYaw;
         float finalDeltaPitch = assistPitch;
 
-        // Если есть паттерн — используем его дельту как "стиль", но подтягиваем ассистом
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            // Паттерн даёт 60% стиля, ассист — 40% точности
-            finalDeltaYaw = step[0] * 0.6f + assistYaw * 0.4f;
-            finalDeltaPitch = step[1] * 0.6f + assistPitch * 0.4f;
+            // Берем записанную дельту, но ограничиваем ее до 1 градуса (шум)
+            float noiseYaw = Mth.clamp(step[0], -1.0f, 1.0f);
+            float noisePitch = Mth.clamp(step[1], -1.0f, 1.0f);
+            
+            finalDeltaYaw += noiseYaw * 0.5f;
+            finalDeltaPitch += noisePitch * 0.5f;
             playIndex++;
         }
 
-        // --- 4. ПРИМЕНЕНИЕ + GCD ---
+        // --- 3. ПРИМЕНЕНИЕ + GCD ---
         float newYaw = mc.player.getYRot() + finalDeltaYaw;
         float newPitch = mc.player.getXRot() + finalDeltaPitch;
 
-        // GCD фикс (обязательно)
         newYaw = Math.round(newYaw / 0.15f) * 0.15f;
         newPitch = Math.round(newPitch / 0.15f) * 0.15f;
 
