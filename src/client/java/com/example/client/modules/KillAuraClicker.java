@@ -10,18 +10,11 @@ public class KillAuraClicker {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
 
         LivingEntity target = TargetManager.getCurrentTarget();
-        if (target != null) {
-            // 1. Имитируем физическое нажатие ЛКМ
-            mc.options.keyAttack.setDown(true);
-            
-            // 2. Наносим урон (сервер получит пакет INTERACT_ENTITY)
+        
+        // Строго 3 блока (3^2 = 9.0)
+        if (target != null && mc.player.distanceToSqr(target) <= 9.0) {
             mc.gameMode.attack(mc.player, target);
-            
-            // 3. Взмахиваем рукой (сервер получит пакет ANIMATION/SWING)
             mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
-            
-            // 4. Мгновенно отпускаем кнопку, чтобы не было залипания
-            mc.options.keyAttack.setDown(false);
         }
     }
 }
