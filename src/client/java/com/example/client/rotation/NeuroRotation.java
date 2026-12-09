@@ -32,46 +32,33 @@ public class NeuroRotation {
         float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // Ищем паттерн
+        // 1. БАЗОВЫЙ АИМ (очень быстрый, чтобы всегда попадать)
+        float deltaYaw = currentErrorYaw * 0.65f;
+        float deltaPitch = currentErrorPitch * 0.55f;
+
+        // 2. ТВОИ ПАТТЕРНЫ (добавляют стиль, но не уводят от центра)
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
                     .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 25.0f)
-                    .findFirst()
-                    .orElse(null);
+                    .findFirst().orElse(null);
             if (activePattern != null) playIndex = 0;
         }
 
-        float deltaYaw = 0;
-        float deltaPitch = 0;
-
         if (activePattern != null && playIndex < activePattern.steps.size()) {
-            // 1. Берем движение из ТВОЕГО паттерна (основная сила)
             float[] step = activePattern.steps.get(playIndex);
-            deltaYaw = step[0];
-            deltaPitch = step[1];
-
-            // 2. Если паттерн не доводит до конца (промах), добавляем математическую коррекцию
-            // Это гарантирует, что прицел остановится на игроке, а не пролетит мимо
-            float correctionFactor = 0.25f;
-            deltaYaw += currentErrorYaw * correctionFactor;
-            deltaPitch += currentErrorPitch * correctionFactor;
-
+            // Ограничиваем паттерн микро-движением (до 0.3 градуса)
+            deltaYaw += Mth.clamp(step[0], -0.3f, 0.3f);
+            deltaPitch += Mth.clamp(step[1], -0.3f, 0.3f);
             playIndex++;
-        } else {
-            // Если паттернов нет, работает чистый быстрый аим (Fallback)
-            deltaYaw = currentErrorYaw * 0.5f;
-            deltaPitch = currentErrorPitch * 0.5f;
         }
 
-        // 3. Добавляем микро-тремор (обход FunTime)
-        // Чтобы даже твой паттерн не был идеально ровным
-        deltaYaw += (float) ((Math.random() - 0.5) * 0.4f);
-        deltaPitch += (float) ((Math.random() - 0.5) * 0.4f);
+        // 3. Микро-рандом
+        deltaYaw += (float) ((Math.random() - 0.5) * 0.15f);
+        deltaPitch += (float) ((Math.random() - 0.5) * 0.15f);
 
         float newYaw = mc.player.getYRot() + deltaYaw;
         float newPitch = mc.player.getXRot() + deltaPitch;
 
-        // GCD фикс
         newYaw = Math.round(newYaw / 0.15f) * 0.15f;
         newPitch = Math.round(newPitch / 0.15f) * 0.15f;
 
