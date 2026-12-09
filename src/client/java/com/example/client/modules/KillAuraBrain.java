@@ -5,6 +5,7 @@ import com.example.client.rotation.NeuroRotation;
 import com.example.client.util.CombatUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 
 public class KillAuraBrain {
     public static boolean shouldClick = false;
@@ -25,11 +26,17 @@ public class KillAuraBrain {
         // Радиус АТАКИ (3 блока)
         if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
 
-        // Аим подтягивает прицел
+        // Поворачиваем камеру
         NeuroRotation.updateRotation();
 
-        // СТРОГАЯ ПРОВЕРКА: игра должна физически видеть хитбокс под прицелом
-        if (mc.crosshairPickEntity != target) return;
+        // МГНОВЕННЫЙ РАСЧЕТ: получаем вектор взгляда прямо сейчас, без задержки на тик
+        Vec3 lookVec = mc.player.calculateViewVector(mc.player.getXRot(), mc.player.getYRot());
+        Vec3 eyePos = mc.player.getEyePosition(1.0f);
+        Vec3 targetPos = TargetManager.getClosestHitboxPoint(target, eyePos);
+        Vec3 toTarget = targetPos.subtract(eyePos).normalize();
+
+        // Проверка, что прицел смотрит прямо на игрока (очень строгая)
+        if (lookVec.dot(toTarget) < 0.995) return;
 
         boolean movingUp = CombatUtil.isMovingUp();
         boolean falling = CombatUtil.isFalling();
@@ -46,14 +53,14 @@ public class KillAuraBrain {
 
         boolean canAttack = false;
 
-        // КРИТЫ (падение + кулдаун 87-93)
+        // КРИТЫ: Падение + кулдаун 87-93%
         if (falling && !isKnockedBack && !inWater) {
             if (!critUsedThisJump && CombatUtil.isIndicatorReady()) {
                 canAttack = true;
                 critUsedThisJump = true;
             }
         } 
-        // ВОДА (без критов, по кулдауну)
+        // ВОДА: Кулдаун 87-93% + интервал 650-700 мс
         else if (inWater && !isKnockedBack) {
             long delay = 650 + (long)(Math.random() * 50);
             if (currentTime - lastWaterAttackTime >= delay) {
@@ -66,7 +73,8 @@ public class KillAuraBrain {
 
         if (canAttack) {
             shouldClick = true;
-            KillAuraClicker.click(); // Моментальный удар
+            // Моментальный удар в этом же тике (0 мс)
+            KillAuraClicker.click(); 
         }
         
         wasMovingUp = movingUp;
