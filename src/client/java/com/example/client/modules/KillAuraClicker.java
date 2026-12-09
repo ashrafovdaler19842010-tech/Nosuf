@@ -7,12 +7,8 @@ import net.minecraft.world.entity.LivingEntity;
 public class KillAuraClicker {
     public static void click(LivingEntity target) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.gameMode == null || target == null) return;
-
-        // Наносим урон напрямую, без имитации зажатия кнопки
+        if (mc.player == null || mc.gameMode == null || target == null) return;
         mc.gameMode.attack(mc.player, target);
-        
-        // Взмахиваем рукой
         mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
     }
 }
