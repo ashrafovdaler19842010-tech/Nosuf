@@ -11,12 +11,6 @@ public class NeuroRotation {
     private static AimPattern activePattern = null;
     private static int playIndex = 0;
 
-    // Увеличенные скорости
-    private static final float YAW_SPEED_1 = 0.45f;
-    private static final float YAW_SPEED_2 = 0.85f;
-    private static final float PITCH_SPEED_1 = 0.35f;
-    private static final float PITCH_SPEED_2 = 0.75f;
-
     public static void updateRotation() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -38,42 +32,46 @@ public class NeuroRotation {
         float currentErrorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float currentErrorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        float absYaw = Math.abs(currentErrorYaw);
-        float absPitch = Math.abs(currentErrorPitch);
-
-        // Динамическая скорость (очень быстро издалека, плавно вблизи)
-        float speedYaw = Mth.lerp(Math.min(absYaw / 25.0f, 1.0f), YAW_SPEED_1, YAW_SPEED_2);
-        float speedPitch = Mth.lerp(Math.min(absPitch / 15.0f, 1.0f), PITCH_SPEED_1, PITCH_SPEED_2);
-
-        float assistYaw = currentErrorYaw * speedYaw;
-        float assistPitch = currentErrorPitch * speedPitch;
-
-        // Паттерны добавляют микро-шум (до 0.5 градуса)
+        // Ищем паттерн
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
-                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 30.0f)
-                    .findFirst().orElse(null);
+                    .filter(p -> Math.abs(p.startYawDiff - currentErrorYaw) < 25.0f)
+                    .findFirst()
+                    .orElse(null);
             if (activePattern != null) playIndex = 0;
         }
 
-        float finalDeltaYaw = assistYaw;
-        float finalDeltaPitch = assistPitch;
+        float deltaYaw = 0;
+        float deltaPitch = 0;
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
+            // 1. Берем движение из ТВОЕГО паттерна (основная сила)
             float[] step = activePattern.steps.get(playIndex);
-            finalDeltaYaw += Mth.clamp(step[0], -0.5f, 0.5f);
-            finalDeltaPitch += Mth.clamp(step[1], -0.5f, 0.5f);
+            deltaYaw = step[0];
+            deltaPitch = step[1];
+
+            // 2. Если паттерн не доводит до конца (промах), добавляем математическую коррекцию
+            // Это гарантирует, что прицел остановится на игроке, а не пролетит мимо
+            float correctionFactor = 0.25f;
+            deltaYaw += currentErrorYaw * correctionFactor;
+            deltaPitch += currentErrorPitch * correctionFactor;
+
             playIndex++;
+        } else {
+            // Если паттернов нет, работает чистый быстрый аим (Fallback)
+            deltaYaw = currentErrorYaw * 0.5f;
+            deltaPitch = currentErrorPitch * 0.5f;
         }
 
-        // ОБХОД: ShortStop (3% шанс пропустить тик)
-        if (Math.random() < 0.03 && absYaw > 5.0f) {
-            return; 
-        }
+        // 3. Добавляем микро-тремор (обход FunTime)
+        // Чтобы даже твой паттерн не был идеально ровным
+        deltaYaw += (float) ((Math.random() - 0.5) * 0.4f);
+        deltaPitch += (float) ((Math.random() - 0.5) * 0.4f);
 
-        float newYaw = mc.player.getYRot() + finalDeltaYaw;
-        float newPitch = mc.player.getXRot() + finalDeltaPitch;
+        float newYaw = mc.player.getYRot() + deltaYaw;
+        float newPitch = mc.player.getXRot() + deltaPitch;
 
+        // GCD фикс
         newYaw = Math.round(newYaw / 0.15f) * 0.15f;
         newPitch = Math.round(newPitch / 0.15f) * 0.15f;
 
