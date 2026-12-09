@@ -13,12 +13,11 @@ public class KillAuraClicker {
 
         LivingEntity target = TargetManager.getCurrentTarget();
         if (target != null) {
-            // Наносим удар
+            // Бьем моментально
             mc.gameMode.attack(mc.player, target);
             // Взмахиваем рукой
             mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getAttackAnimation(), false);
             
-            // Сбрасываем флаг
             KillAuraBrain.shouldClick = false;
         }
     }
