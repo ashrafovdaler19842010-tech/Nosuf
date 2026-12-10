@@ -17,7 +17,6 @@ public class TargetManager {
         if (mc.player == null || mc.level == null) return;
 
         if (currentTarget != null) {
-            // Удержание цели в радиусе НАВОДКИ (4.5)
             double distSq = mc.player.distanceToSqr(currentTarget);
             if (!currentTarget.isAlive() || currentTarget.isRemoved() || distSq > AuraConfig.aimRange * AuraConfig.aimRange) {
                 currentTarget = null;
