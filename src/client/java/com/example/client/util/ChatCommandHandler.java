@@ -24,7 +24,6 @@ public class ChatCommandHandler {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return true;
 
-            // aura bind R
             if (msg.toLowerCase().startsWith("aura bind ")) {
                 String keyName = msg.substring("aura bind ".length()).trim().toUpperCase();
                 int keyCode = getKeyCode(keyName);
@@ -37,7 +36,6 @@ public class ChatCommandHandler {
                 return false;
             }
 
-            // aim range 3.765
             if (msg.toLowerCase().startsWith("aim range ")) {
                 try {
                     double val = Double.parseDouble(msg.substring("aim range ".length()).trim());
@@ -47,7 +45,6 @@ public class ChatCommandHandler {
                 return false;
             }
 
-            // aim speed1 20.43
             if (msg.toLowerCase().startsWith("aim speed1 ")) {
                 try {
                     float val = Float.parseFloat(msg.substring("aim speed1 ".length()).trim());
@@ -57,7 +54,6 @@ public class ChatCommandHandler {
                 return false;
             }
 
-            // aim speed2 40.31
             if (msg.toLowerCase().startsWith("aim speed2 ")) {
                 try {
                     float val = Float.parseFloat(msg.substring("aim speed2 ".length()).trim());
@@ -67,15 +63,14 @@ public class ChatCommandHandler {
                 return false;
             }
 
-            // aura aim only Y / X / XY
             if (msg.equalsIgnoreCase("aura aim only Y")) {
                 AuraConfig.aimMode = AuraConfig.AimMode.Y_ONLY;
-                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: Только по Y"));
+                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: Y (Думик делает X)"));
                 return false;
             }
             if (msg.equalsIgnoreCase("aura aim only X")) {
                 AuraConfig.aimMode = AuraConfig.AimMode.X_ONLY;
-                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: Только по X"));
+                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: X (Думик делает Y)"));
                 return false;
             }
             if (msg.equalsIgnoreCase("aura aim XY")) {
