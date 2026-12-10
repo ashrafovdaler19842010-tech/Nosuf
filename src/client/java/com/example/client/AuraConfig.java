@@ -10,7 +10,7 @@ public class AuraConfig {
     
     public static List<String> friends = new ArrayList<>();
     
-    // Настройки аим-ассиста
+    // Настройки AimAssist
     public static double aimRange = 3.765;
     public static float aimSpeed1 = 20.43f;
     public static float aimSpeed2 = 40.31f;
