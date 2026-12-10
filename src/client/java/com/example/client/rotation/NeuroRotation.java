@@ -29,18 +29,11 @@ public class NeuroRotation {
         float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
         float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
 
+        // Текущая ошибка (насколько Думик еще не довел)
         float errorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float errorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // --- ПЛАВНЫЙ АИМ (Doomsday) ---
-        // Плавный переход от медленной к быстрой скорости (без ступенек)
-        float yawSpeed = Mth.lerp(Math.min(Math.abs(errorYaw) / 30.0f, 1.0f), 0.3f, 0.85f); 
-        float pitchSpeed = Mth.lerp(Math.min(Math.abs(errorPitch) / 20.0f, 1.0f), 0.25f, 0.75f);
-        
-        float assistYaw = errorYaw * yawSpeed;
-        float assistPitch = errorPitch * pitchSpeed;
-
-        // --- ПАТТЕРНЫ (20% стиля) ---
+        // Ищем паттерн
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
                     .filter(p -> Math.abs(p.startYawDiff - errorYaw) < 20.0f)
@@ -48,32 +41,40 @@ public class NeuroRotation {
             if (activePattern != null) playIndex = 0;
         }
 
-        float patternYaw = 0.0f;
-        float patternPitch = 0.0f;
+        float deltaYaw = 0.0f;
+        float deltaPitch = 0.0f;
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
-            float[] step = activePattern.steps.get(playIndex);
-            patternYaw = Mth.clamp(step[0], -1.5f, 1.5f); // Ограничиваем, чтобы не улететь
-            patternPitch = Mth.clamp(step[1], -1.5f, 1.5f);
+            // Вычисляем дельту паттерна (разницу между шагами)
+            float lastErrY = (playIndex > 0) ? activePattern.steps.get(playIndex - 1)[0] : activePattern.startYawDiff;
+            float currErrY = activePattern.steps.get(playIndex)[0];
+            float lastErrP = (playIndex > 0) ? activePattern.steps.get(playIndex - 1)[1] : activePattern.startPitchDiff;
+            float currErrP = activePattern.steps.get(playIndex)[1];
+
+            // Применяем дельту (ускоряем в 1.5 раза)
+            deltaYaw = (currErrY - lastErrY) * 1.5f;
+            deltaPitch = (currErrP - lastErrP) * 1.5f;
+            
             playIndex++;
+        } else {
+            // Если паттернов нет, просто чуть-чуть помогаем Думику (10% от ошибки)
+            deltaYaw = errorYaw * 0.1f;
+            deltaPitch = errorPitch * 0.1f;
         }
 
-        // Смешиваем (Аим главный)
-        float finalYaw = mc.player.getYRot() + (assistYaw * 0.8f) + (patternYaw * 0.2f);
-        float finalPitch = mc.player.getXRot() + (assistPitch * 0.8f) + (patternPitch * 0.2f);
-
-        // Естественное дрожание руки (обход античита)
-        finalYaw += (float)((Math.random() - 0.5) * 0.15f);
-        finalPitch += (float)((Math.random() - 0.5) * 0.15f);
+        // Применяем дельту к текущим углам (которые выставил Думик)
+        float newYaw = mc.player.getYRot() + deltaYaw;
+        float newPitch = mc.player.getXRot() + deltaPitch;
 
         // GCD-фикс
-        finalYaw = Math.round(finalYaw / 0.15f) * 0.15f;
-        finalPitch = Math.round(finalPitch / 0.15f) * 0.15f;
+        newYaw = Math.round(newYaw / 0.15f) * 0.15f;
+        newPitch = Math.round(newPitch / 0.15f) * 0.15f;
 
-        mc.player.setYRot(finalYaw);
-        mc.player.setXRot(Mth.clamp(finalPitch, -90.0f, 90.0f));
-        mc.player.yBodyRot = finalYaw;
-        mc.player.yHeadRot = finalYaw;
+        // Применяем
+        mc.player.setYRot(newYaw);
+        mc.player.setXRot(Mth.clamp(newPitch, -90.0f, 90.0f));
+        mc.player.yBodyRot = newYaw;
+        mc.player.yHeadRot = newYaw;
     }
 
     public static void reset() {
