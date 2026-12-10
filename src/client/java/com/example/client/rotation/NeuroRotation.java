@@ -32,14 +32,15 @@ public class NeuroRotation {
         float errorYaw = Mth.wrapDegrees(idealYaw - mc.player.getYRot());
         float errorPitch = Mth.wrapDegrees(idealPitch - mc.player.getXRot());
 
-        // 1. БАЗОВЫЙ АИМ (Doomsday) - делает 80% работы
-        float yawSpeed = (Math.abs(errorYaw) > 20.0f) ? 0.85f : 0.35f;
-        float pitchSpeed = (Math.abs(errorPitch) > 15.0f) ? 0.65f : 0.25f;
+        // --- 1. БАЗОВЫЙ АИМ (Doomsday) - 80% ---
+        // Увеличенные скорости (быстро издалека, плавно вблизи)
+        float yawSpeed = (Math.abs(errorYaw) > 20.0f) ? 0.9f : 0.45f;
+        float pitchSpeed = (Math.abs(errorPitch) > 15.0f) ? 0.75f : 0.35f;
         
         float assistYaw = errorYaw * yawSpeed;
         float assistPitch = errorPitch * pitchSpeed;
 
-        // 2. ПАТТЕРНЫ - делают 20% (добавляют твой стиль)
+        // --- 2. ПАТТЕРНЫ - 20% ---
         if (activePattern == null || playIndex >= activePattern.steps.size()) {
             activePattern = AimRecorder.patterns.stream()
                     .filter(p -> Math.abs(p.startYawDiff - errorYaw) < 20.0f)
@@ -52,12 +53,13 @@ public class NeuroRotation {
 
         if (activePattern != null && playIndex < activePattern.steps.size()) {
             float[] step = activePattern.steps.get(playIndex);
-            patternYaw = step[0];
-            patternPitch = step[1];
+            // Берем паттерн, но не даем ему делать резких скачков
+            patternYaw = Mth.clamp(step[0], -2.0f, 2.0f);
+            patternPitch = Mth.clamp(step[1], -2.0f, 2.0f);
             playIndex++;
         }
 
-        // Смешиваем: 80% Думик + 20% Паттерн
+        // Смешиваем: 80% Аим + 20% Паттерн
         float finalYaw = mc.player.getYRot() + (assistYaw * 0.8f) + (patternYaw * 0.2f);
         float finalPitch = mc.player.getXRot() + (assistPitch * 0.8f) + (patternPitch * 0.2f);
 
