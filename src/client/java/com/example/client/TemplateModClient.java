@@ -21,9 +21,10 @@ public class TemplateModClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
-            // ВЫЗОВ РОТАЦИИ В САМОМ КОНЦЕ ТИКА (ПОСЛЕ ДУМИКА)
+            // Вызов нашей ротации
             AimRotation.updateRotation();
 
+            // Включение/выключение ауры
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛ" : "§cВЫКЛ";
@@ -36,6 +37,7 @@ public class TemplateModClient implements ClientModInitializer {
                 }
             }
 
+            // Добавление друзей
             boolean isMiddleClick = client.mouseHandler.isMiddlePressed();
             if (isMiddleClick && !wasMiddleClickPressed) {
                 if (client.crosshairPickEntity instanceof Player player) {
