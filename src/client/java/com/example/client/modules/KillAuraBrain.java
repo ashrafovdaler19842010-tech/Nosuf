@@ -9,48 +9,73 @@ import net.minecraft.world.phys.Vec3;
 
 public class KillAuraBrain {
     private static boolean hasAttackedThisJump = false;
+    private static long pendingAttackTime = 0; // Таймер для 1-10 мс
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !AuraConfig.enabled) return;
 
-        // 1. Обновляем цель (ищем в радиусе 4.5)
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
         if (target == null) return;
 
-        // 2. Ротация (работает до 4.5 блоков)
+        // Ротация работает до 4.5 блоков
         NeuroRotation.updateRotation();
 
-        // 3. Проверяем дистанцию АТАКИ (строго 3 блока)
-        if (mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
+        // Если прицел ушел с хитбокса, отменяем таймер и ждем
+        if (!isLookingAt(target)) {
+            pendingAttackTime = 0;
+            return;
+        }
 
-        // 4. Проверяем, смотрит ли прицел на хитбокс
-        if (!isLookingAt(target)) return;
+        // Проверяем дистанцию АТАКИ (3 блока)
+        if (mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) {
+            pendingAttackTime = 0;
+            return;
+        }
 
         boolean onGround = mc.player.onGround();
         boolean falling = mc.player.getDeltaMovement().y < 0;
         boolean movingUp = mc.player.getDeltaMovement().y > 0.05;
 
-        if (onGround) hasAttackedThisJump = false;
-        if (movingUp) return;
+        if (onGround) {
+            hasAttackedThisJump = false;
+            pendingAttackTime = 0;
+        }
+        if (movingUp) {
+            pendingAttackTime = 0;
+            return;
+        }
 
         float progress = mc.player.getAttackStrengthScale(0.5f);
         boolean ready = progress >= 0.89f && progress <= 0.93f;
 
-        // 5. Удар (Строго 1 раз за прыжок, без Thread.sleep)
+        // --- ЛОГИКА РАНДОМНОЙ ЗАДЕРЖКИ 1-10 МС ---
         if (falling && !hasAttackedThisJump && ready) {
-            
-            // Сброс спринта (если бежим)
-            boolean wasSprinting = mc.player.isSprinting();
-            if (wasSprinting) mc.player.setSprinting(false);
-
-            // Бьем моментально
-            KillAuraClicker.click(target);
-            hasAttackedThisJump = true;
-
-            // Возвращаем спринт
-            if (wasSprinting) mc.player.setSprinting(true);
+            if (pendingAttackTime == 0) {
+                // Условия совпали. Ставим таймер на 1-10 мс.
+                // НЕ используем Thread.sleep, чтобы не лагала игра!
+                pendingAttackTime = System.currentTimeMillis() + 1 + (long)(Math.random() * 9);
+                
+                // Сбрасываем спринт для обхода античита
+                if (mc.player.isSprinting()) {
+                    mc.player.setSprinting(false);
+                }
+            } else if (System.currentTimeMillis() >= pendingAttackTime) {
+                // Таймер истек. Проверяем, что прицел не ушел за эти миллисекунды.
+                if (isLookingAt(target)) {
+                    KillAuraClicker.click(target);
+                    hasAttackedThisJump = true; // Блокируем удар до приземления
+                }
+                
+                pendingAttackTime = 0;
+                // Возвращаем спринт (если нужно) или оставляем выключенным до приземления
+                if (!mc.player.isSprinting()) {
+                    mc.player.setSprinting(true);
+                }
+            }
+        } else {
+            pendingAttackTime = 0;
         }
     }
 
