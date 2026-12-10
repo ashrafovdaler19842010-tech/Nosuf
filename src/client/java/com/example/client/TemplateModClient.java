@@ -28,7 +28,7 @@ public class TemplateModClient implements ClientModInitializer {
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
-                client.gui.hud.setOverlayMessage(Component.literal("§8[§6Optimizer§8] §fСтатус: " + status), false);
+                client.gui.hud.setOverlayMessage(Component.literal("§8[§6Neuro§8] §fСтатус: " + status), false);
                 float pitch = AuraConfig.enabled ? 1.2f : 0.8f;
                 client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, pitch);
 
@@ -44,10 +44,10 @@ public class TemplateModClient implements ClientModInitializer {
                     String name = player.getName().getString();
                     if (AuraConfig.isFriend(name)) {
                         AuraConfig.removeFriend(name);
-                        client.player.sendSystemMessage(Component.literal("§c[Optimizer] Удалён из друзей: §f" + name));
+                        client.player.sendSystemMessage(Component.literal("§c[Neuro] Удалён из друзей: §f" + name));
                     } else {
                         AuraConfig.addFriend(name);
-                        client.player.sendSystemMessage(Component.literal("§a[Optimizer] Добавлен друг: §e" + name));
+                        client.player.sendSystemMessage(Component.literal("§a[Neuro] Добавлен друг: §e" + name));
                     }
                     client.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
                 }
