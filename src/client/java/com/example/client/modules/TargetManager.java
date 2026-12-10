@@ -40,31 +40,23 @@ public class TargetManager {
     public static LivingEntity getCurrentTarget() { return currentTarget; }
     public static void reset() { currentTarget = null; }
 
-    // Closest Angle: Точка на хитбоксе, ближайшая к прицелу
     public static Vec3 getClosestAnglePoint(LivingEntity target, Vec3 eyesPos, float yaw, float pitch) {
-        AABB box = target.getBoundingBox().inflate(0.05); // Немного расширяем хитбокс
+        AABB box = target.getBoundingBox().inflate(0.05);
         Vec3 center = box.getCenter();
         
-        // Вектор взгляда
         double dx = -Math.sin(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch));
         double dy = -Math.sin(Math.toRadians(pitch));
         double dz = Math.cos(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch));
         Vec3 lookVec = new Vec3(dx, dy, dz);
         Vec3 endVec = eyesPos.add(lookVec.scale(AuraConfig.aimRange + 1.0));
 
-        // Если мы уже смотрим на хитбокс — берем точку пересечения
         Optional<Vec3> hit = box.clip(eyesPos, endVec);
-        if (hit.isPresent()) {
-            return hit.get();
-        }
+        if (hit.isPresent()) return hit.get();
 
-        // Если не смотрим — находим ближайшую точку к глазам
         double x = Math.max(box.minX, Math.min(eyesPos.x, box.maxX));
         double y = Math.max(box.minY, Math.min(eyesPos.y, box.maxY));
         double z = Math.max(box.minZ, Math.min(eyesPos.z, box.maxZ));
         Vec3 closest = new Vec3(x, y, z);
-        
-        // Чуть-чуть тянем к центру, чтобы не залипать на углах хитбокса
         return closest.lerp(center, 0.15);
     }
 }
