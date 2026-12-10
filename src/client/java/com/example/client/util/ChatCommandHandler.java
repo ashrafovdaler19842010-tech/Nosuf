@@ -1,7 +1,6 @@
 package com.example.client.util;
 
 import com.example.client.config.AuraConfig;
-import com.example.client.rotation.AimRecorder;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -23,30 +22,9 @@ public class ChatCommandHandler {
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> {
             String msg = message.trim();
             Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null) return true;
 
-            if (msg.equalsIgnoreCase("aura record start")) {
-                AimRecorder.startRecording();
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[Neuro] Запись начата."));
-                return false;
-            }
-            if (msg.equalsIgnoreCase("aura record stop")) {
-                AimRecorder.stopRecording();
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§c[Neuro] Запись остановлена."));
-                return false;
-            }
-            if (msg.equalsIgnoreCase("aura record clear")) {
-                AimRecorder.clearAll();
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§c[Neuro] Паттерны удалены."));
-                return false;
-            }
-            if (msg.toLowerCase().startsWith("aim range ")) {
-                try {
-                    double range = Double.parseDouble(msg.substring("aim range ".length()).trim());
-                    AuraConfig.aimRange = range;
-                    if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[Optimizer] Радиус наводки: " + range));
-                } catch (Exception ignored) {}
-                return false;
-            }
+            // aura bind R
             if (msg.toLowerCase().startsWith("aura bind ")) {
                 String keyName = msg.substring("aura bind ".length()).trim().toUpperCase();
                 int keyCode = getKeyCode(keyName);
@@ -54,14 +32,58 @@ public class ChatCommandHandler {
                     AuraConfig.auraBind.setKey(InputConstants.Type.KEYBOARD.getOrCreate(keyCode));
                     KeyMapping.resetMapping();
                     mc.options.save();
-                    if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[Optimizer] Бинд: " + keyName));
+                    mc.player.sendSystemMessage(Component.literal("§a[Aura] Бинд: " + keyName));
                 }
                 return false;
             }
-            if (msg.equalsIgnoreCase("clear log")) {
-                if (mc.gui != null && mc.gui.hud != null) mc.gui.hud.getChat().clearMessages(true);
+
+            // aim range 3.765
+            if (msg.toLowerCase().startsWith("aim range ")) {
+                try {
+                    double val = Double.parseDouble(msg.substring("aim range ".length()).trim());
+                    AuraConfig.aimRange = val;
+                    mc.player.sendSystemMessage(Component.literal("§a[Aura] Радиус: " + val));
+                } catch (Exception ignored) {}
                 return false;
             }
+
+            // aim speed1 20.43
+            if (msg.toLowerCase().startsWith("aim speed1 ")) {
+                try {
+                    float val = Float.parseFloat(msg.substring("aim speed1 ".length()).trim());
+                    AuraConfig.aimSpeed1 = val;
+                    mc.player.sendSystemMessage(Component.literal("§a[Aura] Speed1: " + val));
+                } catch (Exception ignored) {}
+                return false;
+            }
+
+            // aim speed2 40.31
+            if (msg.toLowerCase().startsWith("aim speed2 ")) {
+                try {
+                    float val = Float.parseFloat(msg.substring("aim speed2 ".length()).trim());
+                    AuraConfig.aimSpeed2 = val;
+                    mc.player.sendSystemMessage(Component.literal("§a[Aura] Speed2: " + val));
+                } catch (Exception ignored) {}
+                return false;
+            }
+
+            // aura aim only Y / X / XY
+            if (msg.equalsIgnoreCase("aura aim only Y")) {
+                AuraConfig.aimMode = AuraConfig.AimMode.Y_ONLY;
+                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: Только по Y"));
+                return false;
+            }
+            if (msg.equalsIgnoreCase("aura aim only X")) {
+                AuraConfig.aimMode = AuraConfig.AimMode.X_ONLY;
+                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: Только по X"));
+                return false;
+            }
+            if (msg.equalsIgnoreCase("aura aim XY")) {
+                AuraConfig.aimMode = AuraConfig.AimMode.XY;
+                mc.player.sendSystemMessage(Component.literal("§a[Aura] Режим: X и Y"));
+                return false;
+            }
+
             return true;
         });
     }
