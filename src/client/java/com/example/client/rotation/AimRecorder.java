@@ -85,12 +85,13 @@ public class AimRecorder {
         Vec3 spawnPos = mc.player.getEyePosition(1.0f).add(mc.player.getViewVector(1.0f).scale(2.8));
         currentCubePos = BlockPos.containing(spawnPos);
         
-        // Не даем блоку заспавниться внутри стены (если игрок смотрит в стену, ставим перед стеной)
+        // Не даем блоку заспавниться внутри стены
         if (!mc.level.getBlockState(currentCubePos).isAir()) {
             currentCubePos = BlockPos.containing(mc.player.getEyePosition().add(mc.player.getViewVector(1.0f).scale(1.5)));
         }
         
-        mc.level.setBlockAndUpdate(currentCubePos, Blocks.RED_CONCRETE.defaultBlockState());
+        // ИСПОЛЬЗУЕМ БЛОК КРАСНОГО КАМНЯ (его точно видно)
+        mc.level.setBlockAndUpdate(currentCubePos, Blocks.REDSTONE_BLOCK.defaultBlockState());
     }
 
     public static void startRecording() {
