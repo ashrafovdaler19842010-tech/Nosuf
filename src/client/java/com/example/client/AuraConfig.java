@@ -10,13 +10,14 @@ public class AuraConfig {
     
     public static List<String> friends = new ArrayList<>();
     
-    public static float attackMinIndicator = 0.89f;
-    public static float attackMaxIndicator = 0.93f;
+    // Настройки аим-ассиста
+    public static double aimRange = 3.765;
+    public static float aimSpeed1 = 20.43f;
+    public static float aimSpeed2 = 40.31f;
     
-    public static double aimRange = 4.5;   // Наводка
-    public static double attackRange = 3.0; // Удар
-    
-    public static float gcdValue = 0.15f;
+    // Режим осей (XY, X_ONLY, Y_ONLY)
+    public enum AimMode { XY, X_ONLY, Y_ONLY }
+    public static AimMode aimMode = AimMode.XY;
 
     public static boolean isFriend(String playerName) {
         return friends.contains(playerName);
