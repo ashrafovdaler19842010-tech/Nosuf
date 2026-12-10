@@ -2,8 +2,7 @@ package com.example.client;
 
 import com.example.client.config.AuraConfig;
 import com.example.client.modules.TargetManager;
-import com.example.client.rotation.AimRecorder;
-import com.example.client.rotation.NeuroRotation;
+import com.example.client.rotation.AimRotation;
 import com.example.client.util.ChatCommandHandler;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -17,37 +16,35 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        AimRecorder.init();
         ChatCommandHandler.init();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
-            AimRecorder.tick();
-
+            // Переключение ауры по бинду
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
-                String status = AuraConfig.enabled ? "§aВКЛЮЧЕНА" : "§cВЫКЛЮЧЕНА";
-                client.gui.hud.setOverlayMessage(Component.literal("§8[§6Neuro§8] §fСтатус: " + status), false);
+                String status = AuraConfig.enabled ? "§aВКЛ" : "§cВЫКЛ";
+                client.gui.hud.setOverlayMessage(Component.literal("§8[§6Aura§8] §f" + status), false);
                 float pitch = AuraConfig.enabled ? 1.2f : 0.8f;
                 client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, pitch);
 
                 if (!AuraConfig.enabled) {
                     TargetManager.reset();
-                    NeuroRotation.reset();
                 }
             }
 
+            // Друзья на СКМ
             boolean isMiddleClick = client.mouseHandler.isMiddlePressed();
             if (isMiddleClick && !wasMiddleClickPressed) {
                 if (client.crosshairPickEntity instanceof Player player) {
                     String name = player.getName().getString();
                     if (AuraConfig.isFriend(name)) {
                         AuraConfig.removeFriend(name);
-                        client.player.sendSystemMessage(Component.literal("§c[Neuro] Удалён из друзей: §f" + name));
+                        client.player.sendSystemMessage(Component.literal("§c[Aura] Удалён: §f" + name));
                     } else {
                         AuraConfig.addFriend(name);
-                        client.player.sendSystemMessage(Component.literal("§a[Neuro] Добавлен друг: §e" + name));
+                        client.player.sendSystemMessage(Component.literal("§a[Aura] Добавлен: §e" + name));
                     }
                     client.player.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.5f, 1.0f);
                 }
