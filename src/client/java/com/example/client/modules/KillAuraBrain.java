@@ -14,15 +14,18 @@ public class KillAuraBrain {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !AuraConfig.enabled) return;
 
+        // 1. Обновляем цель (ищем в радиусе 4.5)
         TargetManager.updateTarget();
         LivingEntity target = TargetManager.getCurrentTarget();
+        if (target == null) return;
 
-        if (target == null || mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
-
-        // Ротация
+        // 2. Ротация (работает до 4.5 блоков)
         NeuroRotation.updateRotation();
 
-        // Проверка, что прицел на игроке
+        // 3. Проверяем дистанцию АТАКИ (строго 3 блока)
+        if (mc.player.distanceToSqr(target) > AuraConfig.attackRange * AuraConfig.attackRange) return;
+
+        // 4. Проверяем, смотрит ли прицел на хитбокс
         if (!isLookingAt(target)) return;
 
         boolean onGround = mc.player.onGround();
@@ -35,27 +38,18 @@ public class KillAuraBrain {
         float progress = mc.player.getAttackStrengthScale(0.5f);
         boolean ready = progress >= 0.89f && progress <= 0.93f;
 
+        // 5. Удар (Строго 1 раз за прыжок, без Thread.sleep)
         if (falling && !hasAttackedThisJump && ready) {
             
-            // Сброс спринта
+            // Сброс спринта (если бежим)
             boolean wasSprinting = mc.player.isSprinting();
             if (wasSprinting) mc.player.setSprinting(false);
 
-            // Задержка 1-10 мс с проверкой каждый мс
-            long delay = 1 + (long)(Math.random() * 9);
-            long start = System.currentTimeMillis();
-            boolean success = true;
+            // Бьем моментально
+            KillAuraClicker.click(target);
+            hasAttackedThisJump = true;
 
-            while (System.currentTimeMillis() - start < delay) {
-                if (!isLookingAt(target)) { success = false; break; }
-                try { Thread.sleep(1); } catch (InterruptedException ignored) {}
-            }
-
-            if (success && isLookingAt(target)) {
-                KillAuraClicker.click(target);
-                hasAttackedThisJump = true;
-            }
-
+            // Возвращаем спринт
             if (wasSprinting) mc.player.setSprinting(true);
         }
     }
@@ -64,7 +58,7 @@ public class KillAuraBrain {
         Minecraft mc = Minecraft.getInstance();
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
         Vec3 lookVec = mc.player.calculateViewVector(mc.player.getXRot(), mc.player.getYRot());
-        Vec3 reachVec = eyePos.add(lookVec.scale(3.0)); 
+        Vec3 reachVec = eyePos.add(lookVec.scale(AuraConfig.attackRange));
         AABB targetBox = target.getBoundingBox().inflate(0.1);
         return !targetBox.clip(eyePos, reachVec).isEmpty();
     }
