@@ -25,6 +25,7 @@ public class AimRecorder {
     private static float lastErrorYaw = 0;
     private static float lastErrorPitch = 0;
     private static boolean waitingForHit = false;
+    private static long lastClickTime = 0; // Защита от зажатой ЛКМ
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final File PATTERN_FILE = new File(Minecraft.getInstance().gameDirectory, "config/nosuf/aim_patterns.json");
@@ -37,7 +38,6 @@ public class AimRecorder {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // Спавним настоящий блок
         if (currentCubePos == null) {
             moveCube(mc);
             waitingForHit = true;
@@ -64,8 +64,10 @@ public class AimRecorder {
                 lastErrorPitch = errorPitch;
             }
 
-            // Если ударил — сохраняем паттерн и убираем блок
-            if (mc.options.keyAttack.isDown()) {
+            // Кулдаун 500мс, чтобы блок успевал исчезнуть
+            if (mc.options.keyAttack.isDown() && System.currentTimeMillis() - lastClickTime > 500) {
+                lastClickTime = System.currentTimeMillis();
+                
                 if (currentPattern.steps.size() > 3) {
                     patterns.add(currentPattern);
                     saveToFile();
@@ -73,7 +75,7 @@ public class AimRecorder {
                 }
                 currentPattern = null;
                 
-                // Удаляем старый блок и ставим новый
+                // Удаляем блок
                 mc.level.setBlockAndUpdate(currentCubePos, Blocks.AIR.defaultBlockState());
                 moveCube(mc);
             }
@@ -81,16 +83,11 @@ public class AimRecorder {
     }
 
     private static void moveCube(Minecraft mc) {
-        // Ставим блок на расстоянии 2.8 блоков спереди
         Vec3 spawnPos = mc.player.getEyePosition(1.0f).add(mc.player.getViewVector(1.0f).scale(2.8));
         currentCubePos = BlockPos.containing(spawnPos);
-        
-        // Не даем блоку заспавниться внутри стены
         if (!mc.level.getBlockState(currentCubePos).isAir()) {
             currentCubePos = BlockPos.containing(mc.player.getEyePosition().add(mc.player.getViewVector(1.0f).scale(1.5)));
         }
-        
-        // ИСПОЛЬЗУЕМ БЛОК КРАСНОГО КАМНЯ (его точно видно)
         mc.level.setBlockAndUpdate(currentCubePos, Blocks.REDSTONE_BLOCK.defaultBlockState());
     }
 
