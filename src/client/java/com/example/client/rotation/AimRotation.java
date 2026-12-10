@@ -18,7 +18,6 @@ public class AimRotation {
         if (target == null || !AuraConfig.enabled) return;
 
         Vec3 eyePos = mc.player.getEyePosition(1.0f);
-        // Ищем ближайший угол (Closest Angle)
         Vec3 targetPos = TargetManager.getClosestAnglePoint(target, eyePos, mc.player.getYRot(), mc.player.getXRot());
 
         double dx = targetPos.x - eyePos.x;
@@ -35,14 +34,12 @@ public class AimRotation {
         float absYaw = Math.abs(yawDiff);
         float absPitch = Math.abs(pitchDiff);
 
-        // Плавный переход от Speed1 к Speed2 в зависимости от угла
         float yawSpeed = Mth.lerp(Math.min(absYaw / 30.0f, 1.0f), AuraConfig.aimSpeed1, AuraConfig.aimSpeed2);
         float pitchSpeed = Mth.lerp(Math.min(absPitch / 30.0f, 1.0f), AuraConfig.aimSpeed1, AuraConfig.aimSpeed2);
 
         float finalDeltaYaw = 0;
         float finalDeltaPitch = 0;
 
-        // Применяем строго по выбранным осям
         if (AuraConfig.aimMode != AuraConfig.AimMode.Y_ONLY) {
             finalDeltaYaw = Mth.clamp(yawDiff, -yawSpeed, yawSpeed);
         }
@@ -50,7 +47,6 @@ public class AimRotation {
             finalDeltaPitch = Mth.clamp(pitchDiff, -pitchSpeed, pitchSpeed);
         }
 
-        // Обновляем углы (GCD-фикс для античита)
         if (AuraConfig.aimMode != AuraConfig.AimMode.Y_ONLY) {
             float newYaw = mc.player.getYRot() + finalDeltaYaw;
             newYaw = Math.round(newYaw / 0.15f) * 0.15f;
