@@ -1,7 +1,8 @@
 package com.example.client;
 
 import com.example.client.config.AuraConfig;
-import com.example.client.rotation.HumanRecorder;
+import com.example.client.modules.TargetManager;
+import com.example.client.rotation.AimRotation;
 import com.example.client.util.ChatCommandHandler;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -15,26 +16,22 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        HumanRecorder.init();
         ChatCommandHandler.init();
 
-        // END_CLIENT_TICK выполняется после того, как все моды (включая Думика) обновили свои углы
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
 
-            // Тик записи
-            HumanRecorder.tick();
-            
-            // Накладываем наши движения поверх Думика
-            HumanRecorder.updateRotation();
+            // Вызов AimAssist
+            AimRotation.updateRotation();
 
             // Вкл/выкл ауры
             while (AuraConfig.auraBind.consumeClick()) {
                 AuraConfig.enabled = !AuraConfig.enabled;
                 String status = AuraConfig.enabled ? "§aВКЛ" : "§cВЫКЛ";
-                client.gui.hud.setOverlayMessage(Component.literal("§8[§6Humanize§8] §f" + status), false);
+                client.gui.hud.setOverlayMessage(Component.literal("§8[§6Aura§8] §f" + status), false);
                 float pitch = AuraConfig.enabled ? 1.2f : 0.8f;
                 client.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, pitch);
+                if (!AuraConfig.enabled) TargetManager.reset();
             }
 
             // Друзья
