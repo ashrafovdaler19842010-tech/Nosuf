@@ -2,8 +2,9 @@ package com.example.client.pve;
 
 import com.example.client.config.PveBotConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.ContainerInput;
 
 public class PveBotManager {
     public enum State { IDLE, WARP_CRAFT, WAIT_TELEPORT, OPEN_SHOP, BUY_EMERALDS }
@@ -34,7 +35,7 @@ public class PveBotManager {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // 1. Защита от модератора
+        // 1. Защита от модератора (резкая смена координат)
         double distSq = Math.pow(mc.player.getX() - PveBotConfig.lastX, 2) + 
                         Math.pow(mc.player.getZ() - PveBotConfig.lastZ, 2);
         if (distSq > 100 && System.currentTimeMillis() > PveBotConfig.hubTimer) {
@@ -62,8 +63,9 @@ public class PveBotManager {
                 break;
                 
             case OPEN_SHOP:
-                // В 26.3 это mc.currentScreen
-                if (mc.currentScreen != null && mc.currentScreen.getTitle().getString().contains("МЕНЮ МАГАЗИНОВ")) {
+                // Получаем текущий экран через mc.gui.screen()
+                Screen screen = mc.gui.screen();
+                if (screen != null && screen.getTitle().getString().contains("МЕНЮ МАГАЗИНОВ")) {
                     clickSlot(20);
                     state = State.BUY_EMERALDS;
                     nextActionTime = System.currentTimeMillis() + 500;
@@ -71,24 +73,24 @@ public class PveBotManager {
                 break;
                 
             case BUY_EMERALDS:
-                if (mc.currentScreen != null && mc.currentScreen.getTitle().getString().contains("МАГАЗИН")) {
-                    // В 26.3 это ClickAction.QUICK_MOVE (Shift+Клик)
-                    clickSlot(15, 0, ClickAction.QUICK_MOVE);
+                Screen screen2 = mc.gui.screen();
+                if (screen2 != null && screen2.getTitle().getString().contains("МАГАЗИН")) {
+                    // Shift-клик (QUICK_MOVE)
+                    clickSlot(15, 0, ContainerInput.QUICK_MOVE);
                     nextActionTime = System.currentTimeMillis() + 200;
-                    // TODO: Логика проверки 3 покупок
                 }
                 break;
         }
     }
 
     private static void clickSlot(int slot) {
-        clickSlot(slot, 0, ClickAction.PICKUP);
+        clickSlot(slot, 0, ContainerInput.PICKUP);
     }
 
-    private static void clickSlot(int slot, int button, ClickAction action) {
+    private static void clickSlot(int slot, int button, ContainerInput input) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode != null && mc.player != null && mc.player.containerMenu != null) {
-            mc.gameMode.handleInventoryMouseClick(mc.player.containerMenu.containerId, slot, button, action, mc.player);
+            mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
         }
     }
 }
