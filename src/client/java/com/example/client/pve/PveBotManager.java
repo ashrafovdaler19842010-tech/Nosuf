@@ -108,10 +108,8 @@ public class PveBotManager {
                 break;
 
             case OPEN_CRAFT:
-                // Симулируем ПКМ (Right Click), чтобы открыть верстак
-                // (Ты должен смотреть на верстак в этот момент)
-                mc.options.useKey.setDown(true);
-                // В следующем тике отпустим (через 50мс)
+                // Симулируем ПКМ (Right Click) — ИСПРАВЛЕНО на keyUse
+                mc.options.keyUse.setDown(true);
                 state = State.IDLE; // Пока остановимся тут, чтобы ты проверил
                 nextActionTime = System.currentTimeMillis() + 50;
                 mc.player.sendSystemMessage(Component.literal("§a[PVE] Изумруды куплены. Нажми ПКМ по верстаку (тест)."));
