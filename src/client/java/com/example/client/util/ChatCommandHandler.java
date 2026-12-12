@@ -13,27 +13,16 @@ public class ChatCommandHandler {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return true;
 
-            // Настройка анок
-            if (msg.toLowerCase().startsWith("an") && msg.toLowerCase().contains(" craft")) {
+            // Настройка цены продажи (например: "sell 100000")
+            if (msg.toLowerCase().startsWith("sell ")) {
                 try {
-                    PveBotConfig.craftAnarchy = Integer.parseInt(msg.substring(2, msg.indexOf(" craft")));
-                    mc.player.sendSystemMessage(Component.literal("§a[PVE] Верстак на анке: " + PveBotConfig.craftAnarchy));
-                } catch (Exception ignored) {}
-                return false;
-            }
-            if (msg.toLowerCase().startsWith("an") && msg.toLowerCase().contains(" anvil")) {
-                try {
-                    PveBotConfig.anvilAnarchy = Integer.parseInt(msg.substring(2, msg.indexOf(" anvil")));
-                    mc.player.sendSystemMessage(Component.literal("§a[PVE] Наковальня на анке: " + PveBotConfig.anvilAnarchy));
-                } catch (Exception ignored) {}
-                return false;
-            }
-            if (msg.toLowerCase().startsWith("an") && msg.toLowerCase().contains(" rezerv")) {
-                try {
-                    PveBotConfig.reserveAnarchy = Integer.parseInt(msg.substring(2, msg.indexOf(" rezerv")));
-                    mc.player.sendSystemMessage(Component.literal("§a[PVE] Резерв на анке: " + PveBotConfig.reserveAnarchy));
-                } catch (Exception ignored) {}
-                return false;
+                    String priceStr = msg.substring(5).trim();
+                    PveBotConfig.sellPrice = Integer.parseInt(priceStr);
+                    mc.player.sendSystemMessage(Component.literal("§a[PVE] Цена продажи установлена: " + PveBotConfig.sellPrice));
+                } catch (NumberFormatException e) {
+                    mc.player.sendSystemMessage(Component.literal("§c[PVE] Ошибка: введите корректное число. Пример: sell 100000"));
+                }
+                return false; // Отменяем отправку в общий чат
             }
 
             // Управление ботом
@@ -44,11 +33,11 @@ public class ChatCommandHandler {
             }
             if (msg.equalsIgnoreCase("bot stop")) {
                 PveBotManager.stop();
-                mc.player.sendSystemMessage(Component.literal("§c[PVE] Бот остановлен."));
+                // Сообщение об остановке уже есть внутри PveBotManager.stop(), но можно оставить и здесь
                 return false;
             }
 
-            return true;
+            return true; // Все остальные сообщения уходят на сервер
         });
     }
 }
