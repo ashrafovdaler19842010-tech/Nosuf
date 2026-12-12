@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation; // ВАЖНЫЙ ИМПОРТ ДЛЯ 26.3
 
 public class PveBotManager {
     public enum State { 
@@ -263,8 +264,10 @@ public class PveBotManager {
     private static void clickSlot(int slot, int button, ContainerInput input) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gameMode != null && mc.player != null && mc.player.containerMenu != null) {
-            // ДЕЛАЕМ ВЗМАХ РУКОЙ, ЧТОБЫ КЛИК БЫЛ "НАСТОЯЩИМ"
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            // ИСПРАВЛЕННЫЙ ВЗМАХ РУКОЙ ДЛЯ 26.3
+            mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+            
+            // Сам клик
             mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
         }
     }
