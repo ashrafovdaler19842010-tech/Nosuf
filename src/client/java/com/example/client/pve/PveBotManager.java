@@ -118,7 +118,7 @@ public class PveBotManager {
                         retryCount = 0;
                         nextActionTime = System.currentTimeMillis() + 500; // Ждем обновления инвентаря
                     } else {
-                        nextActionTime = System.currentTimeMillis() + 200; // Увеличили до 200мс
+                        nextActionTime = System.currentTimeMillis() + 300; // Увеличили до 300мс
                     }
                 }
                 break;
@@ -135,7 +135,7 @@ public class PveBotManager {
                             nextActionTime = System.currentTimeMillis() + 500;
                         } else {
                             clickSlot(15, 0, ContainerInput.QUICK_MOVE);
-                            nextActionTime = System.currentTimeMillis() + 200;
+                            nextActionTime = System.currentTimeMillis() + 300;
                         }
                     } else {
                         buyAttempts = 0;
@@ -273,8 +273,28 @@ public class PveBotManager {
 
     private static void clickSlot(int slot, int button, ContainerInput input) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.gameMode != null && mc.player != null && mc.player.containerMenu != null) {
-            mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        if (mc.gameMode == null || mc.player == null || mc.player.containerMenu == null) {
+            return;
+        }
+
+        // Проверяем, что слот существует и в нём есть предмет (для QUICK_MOVE)
+        if (slot < 0 || slot >= mc.player.containerMenu.slots.size()) {
+            return;
+        }
+        if (input == ContainerInput.QUICK_MOVE && mc.player.containerMenu.getSlot(slot).getItem().isEmpty()) {
+            // Если слот пуст, возможно, предмет ещё не загрузился — пропускаем клик
+            return;
+        }
+
+        // Делаем взмах рукой для "настоящего" клика
+        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+
+        // Пробуем два варианта кнопки для QUICK_MOVE (0 и 1), чтобы повысить шансы
+        if (input == ContainerInput.QUICK_MOVE) {
+            mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, 0, input, mc.player);
+            // Небольшая пауза между попытками не нужна, так как это один тик
+            mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, 1, input, mc.player);
+        } else {
             mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
         }
     }
