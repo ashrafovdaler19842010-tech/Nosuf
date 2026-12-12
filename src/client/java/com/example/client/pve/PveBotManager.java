@@ -23,6 +23,7 @@ public class PveBotManager {
     public static long nextActionTime = 0;
     
     private static int retryCount = 0;
+    private static int shopRetry = 0;
     private static int hotbarSlot = 0;
     private static int craftCount = 0;
 
@@ -31,8 +32,10 @@ public class PveBotManager {
         state = State.TP_503;
         nextActionTime = System.currentTimeMillis();
         retryCount = 0;
+        shopRetry = 0;
         hotbarSlot = 0;
         craftCount = 0;
+        PveBotConfig.isTeleporting = true; // Включаем защиту от ложного кика
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             saveCoords(mc);
@@ -42,6 +45,7 @@ public class PveBotManager {
     public static void stop() {
         isRunning = false;
         state = State.IDLE;
+        PveBotConfig.isTeleporting = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) {
             mc.player.sendSystemMessage(Component.literal("§c[PVE] Бот остановлен."));
@@ -65,21 +69,42 @@ public class PveBotManager {
             case TP_503:
                 mc.player.connection.sendCommand("an" + PveBotConfig.craftAnarchy);
                 state = State.WAIT_503;
-                nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay;
+                PveBotConfig.isTeleporting = true; // Защита от кика
+                nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay; // Ждем 4 сек
                 break;
 
             case WAIT_503:
-                saveCoords(mc); // Сохраняем координаты после телепорта
+                PveBotConfig.isTeleporting = false; // Телепорт закончился
+                saveCoords(mc); // Сохраняем координаты
+                shopRetry = 0;
                 mc.player.connection.sendCommand("shop");
                 state = State.OPEN_SHOP;
-                nextActionTime = System.currentTimeMillis() + 1000; // Ждем меню
+                nextActionTime = System.currentTimeMillis() + 2000; // Ждем 2 сек меню
                 break;
 
             case OPEN_SHOP:
+                // Если меню магазина открылось
                 if (title.contains("МЕНЮ МАГАЗИНОВ")) {
                     clickSlot(20);
+                    state = State.CLICK_20;
+                    nextActionTime = System.currentTimeMillis() + 50; 
+                } 
+                // Если не открылось (КД сервера) - пробуем еще раз
+                else if (shopRetry < 3) {
+                    mc.player.connection.sendCommand("shop");
+                    shopRetry++;
+                    nextActionTime = System.currentTimeMillis() + 2000;
+                } else {
+                    mc.player.sendSystemMessage(Component.literal("§c[PVE] Не удалось открыть /shop. Остановка."));
+                    stop();
+                }
+                break;
+
+            case CLICK_20:
+                // Ждем открытия второго сундука (самого магазина)
+                if (title.contains("МАГАЗИН")) {
                     state = State.BUY_EMERALDS;
-                    nextActionTime = System.currentTimeMillis() + 50;
+                    nextActionTime = System.currentTimeMillis();
                 }
                 break;
 
@@ -96,6 +121,7 @@ public class PveBotManager {
                     int emeralds = countItemInInventory(mc, Items.EMERALD);
                     if (emeralds < 192) { // 3 стака
                         clickSlot(15, 0, ContainerInput.QUICK_MOVE);
+                        state = State.BUY_EMERALDS;
                         nextActionTime = System.currentTimeMillis() + PveBotConfig.clickDelay;
                     } else {
                         mc.player.closeContainer();
@@ -130,11 +156,13 @@ public class PveBotManager {
 
             case TP_504:
                 mc.player.connection.sendCommand("an" + PveBotConfig.anvilAnarchy);
+                PveBotConfig.isTeleporting = true;
                 state = State.WAIT_504;
                 nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay;
                 break;
 
             case WAIT_504:
+                PveBotConfig.isTeleporting = false;
                 saveCoords(mc);
                 mc.options.keyUse.setDown(true); // ПКМ по наковальне
                 state = State.COMBINE_ARMOR;
@@ -152,11 +180,13 @@ public class PveBotManager {
 
             case TP_505:
                 mc.player.connection.sendCommand("an" + PveBotConfig.sellAnarchy);
+                PveBotConfig.isTeleporting = true;
                 state = State.WAIT_10S_505;
-                nextActionTime = System.currentTimeMillis() + 10000; // Ждем 10 сек
+                nextActionTime = System.currentTimeMillis() + 10000; // Ждем 10 сек на 505
                 break;
 
             case WAIT_10S_505:
+                PveBotConfig.isTeleporting = false;
                 saveCoords(mc);
                 state = State.SELL_LOOP;
                 nextActionTime = System.currentTimeMillis();
@@ -177,7 +207,6 @@ public class PveBotManager {
                     hotbarSlot++;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 } else {
-                    // ИСПОЛЬЗУЕМ ACCESSOR ДЛЯ СМЕНЫ СЛОТА
                     ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
                     mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
                     state = State.CHECK_HAND;
@@ -252,16 +281,15 @@ public class PveBotManager {
     }
 
     private static boolean checkModeratorTeleport(Minecraft mc) {
+        // Если мы сами телепортируемся или делаем анти-афк, мы просто обновляем координаты и НЕ КИКАЕМ
+        if (PveBotConfig.isTeleporting || PveBotConfig.isAntiAfkMoving) {
+            saveCoords(mc);
+            return false;
+        }
+
         double distSq = Math.pow(mc.player.getX() - PveBotConfig.lastX, 2) + 
                         Math.pow(mc.player.getY() - PveBotConfig.lastY, 2) + 
                         Math.pow(mc.player.getZ() - PveBotConfig.lastZ, 2);
-        
-        if (PveBotConfig.isAntiAfkMoving) {
-            PveBotConfig.lastX = mc.player.getX();
-            PveBotConfig.lastY = mc.player.getY();
-            PveBotConfig.lastZ = mc.player.getZ();
-            return false;
-        }
 
         if (distSq > 2500 && System.currentTimeMillis() > PveBotConfig.hubTimer) {
             mc.player.connection.sendCommand("hub");
