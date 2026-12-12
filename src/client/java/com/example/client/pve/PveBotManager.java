@@ -1,6 +1,7 @@
 package com.example.client.pve;
 
 import com.example.client.config.PveBotConfig;
+import com.example.client.mixin.InventoryAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -78,7 +79,7 @@ public class PveBotManager {
                 if (title.contains("МЕНЮ МАГАЗИНОВ")) {
                     clickSlot(20);
                     state = State.BUY_EMERALDS;
-                    nextActionTime = System.currentTimeMillis() + 50; // Ждем открытия магазина
+                    nextActionTime = System.currentTimeMillis() + 50;
                 }
                 break;
 
@@ -93,7 +94,7 @@ public class PveBotManager {
             case CHECK_EMERALDS:
                 if (title.contains("МАГАЗИН")) {
                     int emeralds = countItemInInventory(mc, Items.EMERALD);
-                    if (emeralds < 192) { // 3 стака = 192
+                    if (emeralds < 192) { // 3 стака
                         clickSlot(15, 0, ContainerInput.QUICK_MOVE);
                         nextActionTime = System.currentTimeMillis() + PveBotConfig.clickDelay;
                     } else {
@@ -111,13 +112,11 @@ public class PveBotManager {
                 break;
 
             case CRAFTING_ARMOR:
-                // Заглушка под крафт. В реальности тут нужно кликать по сетке крафта.
                 if (title.contains("Верстак")) {
                     if (craftCount == 0) {
                         mc.player.sendSystemMessage(Component.literal("§a[PVE] Крафтим броню..."));
                     }
                     craftCount++;
-                    // 8 шлемов, 8 нагрудников, 8 поножей, 8 ботинок. Ждем по 250мс на предмет.
                     if (craftCount < 32) {
                         nextActionTime = System.currentTimeMillis() + 250;
                     } else {
@@ -143,7 +142,6 @@ public class PveBotManager {
                 break;
 
             case COMBINE_ARMOR:
-                // Заглушка под наковальню. 5-10 сек на соединение.
                 if (title.contains("Наковальня") || title.contains("Ремонт")) {
                     mc.player.sendSystemMessage(Component.literal("§a[PVE] Соединяем зачарования..."));
                     nextActionTime = System.currentTimeMillis() + 5000; 
@@ -155,21 +153,19 @@ public class PveBotManager {
             case TP_505:
                 mc.player.connection.sendCommand("an" + PveBotConfig.sellAnarchy);
                 state = State.WAIT_10S_505;
-                // ЖЕСТКО ЖДЕМ 10 СЕКУНД (10000 мс), пока сервер разрешит /ah sell
-                nextActionTime = System.currentTimeMillis() + 10000; 
+                nextActionTime = System.currentTimeMillis() + 10000; // Ждем 10 сек
                 break;
 
             case WAIT_10S_505:
-                saveCoords(mc); // Сохраняем точку на 505 анке
+                saveCoords(mc);
                 state = State.SELL_LOOP;
                 nextActionTime = System.currentTimeMillis();
                 break;
 
             case SELL_LOOP:
-                doAntiAfk(mc); // Крутим головой, пока ищем что продать
+                doAntiAfk(mc);
                 
                 if (hotbarSlot > 8) {
-                    // Все 8 слотов пусты, идем по новой
                     hotbarSlot = 0;
                     state = State.TP_503;
                     nextActionTime = System.currentTimeMillis() + 1000;
@@ -181,30 +177,27 @@ public class PveBotManager {
                     hotbarSlot++;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 } else {
-                    // Берем предмет в руку
-                    mc.player.getInventory().selected = hotbarSlot;
+                    // ИСПОЛЬЗУЕМ ACCESSOR ДЛЯ СМЕНЫ СЛОТА
+                    ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
                     mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
                     state = State.CHECK_HAND;
                     retryCount = 0;
-                    nextActionTime = System.currentTimeMillis() + 500; // Ждем ответа сервера
+                    nextActionTime = System.currentTimeMillis() + 500;
                 }
                 break;
 
             case CHECK_HAND:
                 ItemStack hand = mc.player.getMainHandItem();
                 if (hand.isEmpty()) {
-                    // Предмет продался
                     hotbarSlot++;
                     state = State.SELL_LOOP;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 } else {
-                    // Не продался
                     if (retryCount < 2) {
                         mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
                         retryCount++;
                         nextActionTime = System.currentTimeMillis() + 500;
                     } else {
-                        // 2 раза не продалось, открываем /ah
                         mc.player.connection.sendCommand("ah");
                         state = State.AH_SELL;
                         nextActionTime = System.currentTimeMillis() + 1000;
@@ -213,12 +206,11 @@ public class PveBotManager {
                 break;
 
             case AH_SELL:
-                // Ищем меню аукциона и тыкаем слоты подтверждения
                 if (title.contains("Аукцион") || title.contains("AH")) {
-                    clickSlot(47); // Твой слот
+                    clickSlot(47);
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.clickDelay;
                     
-                    clickSlot(53); // Твой слот
+                    clickSlot(53);
                     mc.player.closeContainer(); // E
                     
                     state = State.SELL_LOOP;
@@ -264,7 +256,6 @@ public class PveBotManager {
                         Math.pow(mc.player.getY() - PveBotConfig.lastY, 2) + 
                         Math.pow(mc.player.getZ() - PveBotConfig.lastZ, 2);
         
-        // Если анти-афк двигает бота, мы обновляем "якорь", чтобы он не паниковал
         if (PveBotConfig.isAntiAfkMoving) {
             PveBotConfig.lastX = mc.player.getX();
             PveBotConfig.lastY = mc.player.getY();
@@ -272,7 +263,6 @@ public class PveBotManager {
             return false;
         }
 
-        // Порог 50 блоков (2500 в квадрате). Если дальше - это модер.
         if (distSq > 2500 && System.currentTimeMillis() > PveBotConfig.hubTimer) {
             mc.player.connection.sendCommand("hub");
             PveBotConfig.hubTimer = System.currentTimeMillis() + 15 * 60 * 1000;
@@ -288,12 +278,9 @@ public class PveBotManager {
         if (now - PveBotConfig.lastAntiAfkAction > 2000) {
             PveBotConfig.isAntiAfkMoving = true;
             
-            // Плавные повороты камеры (не сбивают координаты)
             mc.player.setYRot(mc.player.getYRot() + (float)(Math.random() * 10 - 5));
             mc.player.setXRot(mc.player.getXRot() + (float)(Math.random() * 4 - 2));
             
-            // Микро движения WASD (если нужно, чтобы не кикало)
-            // Если сервер не требует ходьбы, этот блок можно удалить
             boolean moveForward = Math.random() > 0.5;
             if (moveForward) mc.options.keyUp.setDown(true);
             else mc.options.keyDown.setDown(true);
@@ -303,7 +290,6 @@ public class PveBotManager {
                 mc.options.keyUp.setDown(false);
                 mc.options.keyDown.setDown(false);
                 
-                // После того как подвигались, обновляем якорь
                 PveBotConfig.lastX = mc.player.getX();
                 PveBotConfig.lastY = mc.player.getY();
                 PveBotConfig.lastZ = mc.player.getZ();
