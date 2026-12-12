@@ -1,19 +1,21 @@
 package com.example.client.config;
 
 public class PveBotConfig {
-    // Номера анок (по умолчанию)
-    public static int craftAnarchy = 504;
-    public static int anvilAnarchy = 505;
-    public static int reserveAnarchy = 506;
+    public static int craftAnarchy = 503;
+    public static int anvilAnarchy = 504;
+    public static int sellAnarchy = 505;
     
-    // Цена продажи
-    public static int sellPrice = 99999;
+    public static int sellPrice = 100000; // Цена продажи в /ah
     
-    // Задержки (в миллисекундах)
-    public static int actionDelay = 250; // Между кликами
-    public static int warpDelay = 5000;  // Ожидание телепорта
+    // Задержки
+    public static int clickDelay = 30; // Задержка между кликами
+    public static int warpDelay = 5000; // Ожидание телепорта
     
-    // Координаты для проверки телепорта модером
+    // Сохраненные координаты
     public static double lastX = 0, lastY = 0, lastZ = 0;
     public static long hubTimer = 0;
+    
+    // Анти-АФК
+    public static long lastAntiAfkAction = 0;
+    public static boolean isAntiAfkMoving = false;
 }
