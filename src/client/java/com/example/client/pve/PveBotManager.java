@@ -1,130 +1,63 @@
-package com.example.client.pve;
-
-import com.example.client.config.PveBotConfig;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.ContainerInput;
-
-public class PveBotManager {
-    public enum State { 
-        IDLE, WARP_CRAFT, OPEN_SHOP, CLICK_20, BUY_1, BUY_2, BUY_3, CLOSE_INV, OPEN_CRAFT 
-    }
-    
-    public static State state = State.IDLE;
-    public static boolean isRunning = false;
-    public static long nextActionTime = 0;
-
-    public static void start() {
-        isRunning = true;
-        state = State.WARP_CRAFT;
-        nextActionTime = System.currentTimeMillis();
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
+    // --- ОБНОВЛЕННАЯ ПРОВЕРКА ТЕЛЕПОРТА ---
+    private static boolean checkModeratorTeleport(Minecraft mc) {
+        double distSq = Math.pow(mc.player.getX() - PveBotConfig.lastX, 2) + 
+                        Math.pow(mc.player.getY() - PveBotConfig.lastY, 2) + 
+                        Math.pow(mc.player.getZ() - PveBotConfig.lastZ, 2);
+        
+        // Если бот двигается сам (анти-афк), мы постоянно обновляем его "якорь"
+        if (PveBotConfig.isAntiAfkMoving) {
             PveBotConfig.lastX = mc.player.getX();
             PveBotConfig.lastY = mc.player.getY();
             PveBotConfig.lastZ = mc.player.getZ();
+            return false;
         }
+
+        // Порог 2500 = 50 блоков в квадрате. 
+        // Если нас откинуло дальше 50 блоков и мы не ждем телепорт сами — это модер.
+        if (distSq > 2500 && System.currentTimeMillis() > PveBotConfig.hubTimer) {
+            mc.player.connection.sendCommand("hub");
+            PveBotConfig.hubTimer = System.currentTimeMillis() + 15 * 60 * 1000;
+            stop();
+            mc.player.sendSystemMessage(Component.literal("§c[PVE] Модер телепортировал! Уходим в хаб на 15 минут."));
+            return true;
+        }
+        return false;
     }
 
-    public static void stop() {
-        isRunning = false;
-        state = State.IDLE;
-    }
-
-    public static void tick() {
-        if (!isRunning) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return;
-
-        // Защита от телепорта (только в IDLE)
-        if (state == State.IDLE) {
-            double distSq = Math.pow(mc.player.getX() - PveBotConfig.lastX, 2) + 
-                            Math.pow(mc.player.getZ() - PveBotConfig.lastZ, 2);
-            if (distSq > 100 && System.currentTimeMillis() > PveBotConfig.hubTimer) {
-                mc.player.connection.sendCommand("hub");
-                PveBotConfig.hubTimer = System.currentTimeMillis() + 15 * 60 * 1000;
-                stop();
-                mc.player.sendSystemMessage(Component.literal("§c[PVE] Телепорт! Уходим в хаб на 15 минут."));
-                return;
+    // --- ОБНОВЛЕННЫЙ АНТИ-АФК ---
+    private static void doAntiAfk(Minecraft mc) {
+        long now = System.currentTimeMillis();
+        // Раз в 2 секунды делаем микро-движение
+        if (now - PveBotConfig.lastAntiAfkAction > 2000) {
+            PveBotConfig.isAntiAfkMoving = true;
+            
+            // 1. Плавные повороты камеры (это безопасно, координаты не меняются)
+            mc.player.setYRot(mc.player.getYRot() + (float)(Math.random() * 10 - 5));
+            mc.player.setXRot(mc.player.getXRot() + (float)(Math.random() * 4 - 2));
+            
+            // 2. Микро движение (опционально, если сервер требует именно ходьбу)
+            // Если ты хочешь избежать дрифта ВООБЩЕ, закомментируй блок ниже.
+            // Но если сервер кикает за афк без ходьбы, оставь его.
+            /*
+            if (Math.random() > 0.5) {
+                mc.options.keyUp.setDown(true);
+            } else {
+                mc.options.keyDown.setDown(true);
             }
-        }
-
-        if (System.currentTimeMillis() < nextActionTime) return;
-
-        Screen screen = mc.gui.screen();
-        String title = (screen != null) ? screen.getTitle().getString() : "";
-
-        switch (state) {
-            case WARP_CRAFT:
-                mc.player.connection.sendCommand("an" + PveBotConfig.craftAnarchy);
-                state = State.OPEN_SHOP;
-                nextActionTime = System.currentTimeMillis() + 2000; // Ждем 2 сек телепорта
-                break;
-                
-            case OPEN_SHOP:
-                mc.player.connection.sendCommand("shop");
-                state = State.CLICK_20;
-                nextActionTime = System.currentTimeMillis() + 1000; // Ждем 1 сек открытия меню
-                break;
-                
-            case CLICK_20:
-                if (title.contains("МЕНЮ МАГАЗИНОВ")) {
-                    clickSlot(20);
-                    state = State.BUY_1;
-                    nextActionTime = System.currentTimeMillis() + 500; // Ждем 0.5 сек открытия магазина
-                }
-                break;
-                
-            case BUY_1:
-                if (title.contains("МАГАЗИН")) {
-                    clickSlot(15, 0, ContainerInput.QUICK_MOVE); // Shift+ЛКМ
-                    state = State.BUY_2;
-                    nextActionTime = System.currentTimeMillis() + 200; // Задержка 200мс
-                }
-                break;
-
-            case BUY_2:
-                if (title.contains("МАГАЗИН")) {
-                    clickSlot(15, 0, ContainerInput.QUICK_MOVE);
-                    state = State.BUY_3;
-                    nextActionTime = System.currentTimeMillis() + 200;
-                }
-                break;
-
-            case BUY_3:
-                if (title.contains("МАГАЗИН")) {
-                    clickSlot(15, 0, ContainerInput.QUICK_MOVE);
-                    state = State.CLOSE_INV;
-                    nextActionTime = System.currentTimeMillis() + 200;
-                }
-                break;
-
-            case CLOSE_INV:
-                // Закрываем инвентарь (нажимаем E)
-                mc.player.closeContainer();
-                state = State.OPEN_CRAFT;
-                nextActionTime = System.currentTimeMillis() + 500;
-                break;
-
-            case OPEN_CRAFT:
-                // Симулируем ПКМ (Right Click) — ИСПРАВЛЕНО на keyUse
-                mc.options.keyUse.setDown(true);
-                state = State.IDLE; // Пока остановимся тут, чтобы ты проверил
-                nextActionTime = System.currentTimeMillis() + 50;
-                mc.player.sendSystemMessage(Component.literal("§a[PVE] Изумруды куплены. Нажми ПКМ по верстаку (тест)."));
-                break;
+            new Thread(() -> {
+                try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+                mc.options.keyUp.setDown(false);
+                mc.options.keyDown.setDown(false);
+                // Как только бот перестал идти, обновляем его якорь
+                PveBotConfig.lastX = mc.player.getX();
+                PveBotConfig.lastY = mc.player.getY();
+                PveBotConfig.lastZ = mc.player.getZ();
+                PveBotConfig.isAntiAfkMoving = false;
+            }).start();
+            */
+            
+            // Если мы не используем WASD, просто снимаем флаг сразу
+            PveBotConfig.isAntiAfkMoving = false;
+            PveBotConfig.lastAntiAfkAction = now;
         }
     }
-
-    private static void clickSlot(int slot) {
-        clickSlot(slot, 0, ContainerInput.PICKUP);
-    }
-
-    private static void clickSlot(int slot, int button, ContainerInput input) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.gameMode != null && mc.player != null && mc.player.containerMenu != null) {
-            mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
-        }
-    }
-}
