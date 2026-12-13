@@ -9,7 +9,7 @@ public class PveBotConfig {
 
     public static int clickDelay = 150;
     public static int actionDelay = 150;
-    public static int warpDelay = 1000; // 1 секунда между анками
+    public static int warpDelay = 1000; 
 
     public static double lastX = 0, lastY = 0, lastZ = 0;
     public static long hubTimer = 0;
@@ -20,9 +20,9 @@ public class PveBotConfig {
     public static long antiAfkFreezeUntil = 0;
     public static long lastTeleportTo505 = 0; 
     
-    // Флаги аукциона
-    public static boolean itemBought = false;
-    public static boolean itemsRelisted = false;
-    public static long ahSellStartTime = 0;
-    public static long relistingStartTime = 0;
+    // --- ДЛЯ АУКЦИОНА ---
+    public static boolean itemBought = false;      // Ставится в true, когда видим "У вас купили"
+    public static boolean itemsRelisted = false;   // Ставится в true, когда видим "Предметы успешно перевыставлены"
+    public static long ahSellStartTime = 0;        // Время, когда выставили предмет
+    public static long relistingStartTime = 0;     // Время, когда нажали перевыставить
 }
