@@ -3,6 +3,7 @@ package com.example.client;
 import com.example.client.config.PveBotConfig;
 import com.example.client.pve.PveBotManager;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
@@ -12,11 +13,18 @@ public class TemplateModClient implements ClientModInitializer {
     
     @Override
     public void onInitializeClient() {
-        // 1. ПЕРЕХВАТЧИК КОМАНД (работает и в чате, и с /)
+        // 🔥 ВОТ ЭТО БЫЛО ПОТЕРЯНО — БЕЗ ЭТОГО БОТ НЕ РАБОТАЕТ
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (PveBotManager.isRunning) {
+                PveBotManager.tick();
+            }
+        });
+
+        // Перехватчик команд (не отправляет их на сервер)
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !handleCommand(message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> !handleCommand(command));
 
-        // 2. СЛУШАТЕЛЬ ЧАТА ДЛЯ АУКЦИОНА
+        // Слушатель чата для аукциона
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String text = message.getString();
             if (text.contains("У вас купили") || text.contains("У Вас купили")) {
