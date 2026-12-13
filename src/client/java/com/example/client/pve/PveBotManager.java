@@ -120,7 +120,8 @@ public class PveBotManager {
 
             case BUY_EMERALDS:
                 if (screen != null) {
-                    int emeralds = countCustomEmeraldsInInventory(mc);
+                    // ТЕПЕРЬ СЧИТАЕМ И БУМАГУ, И НАСТОЯЩИЕ ИЗУМРУДЫ
+                    int emeralds = countEmeraldsInInventory(mc);
                     
                     // ЛИМИТ 1.5 СТАКА (96 штук)
                     if (emeralds >= 96) {
@@ -130,9 +131,8 @@ public class PveBotManager {
                     } else {
                         int slot = findEmeraldSlot(mc);
                         if (slot != -1) {
-                            // Делаем быстрый Shift+ЛКМ
                             clickSlot(slot, 0, ContainerInput.QUICK_MOVE);
-                            nextActionTime = System.currentTimeMillis() + 50; // 50мс
+                            nextActionTime = System.currentTimeMillis() + 50; 
                         } else {
                             nextActionTime = System.currentTimeMillis() + 50;
                         }
@@ -149,9 +149,11 @@ public class PveBotManager {
             case CRAFTING_ARMOR:
                 if (screen != null) {
                     if (craftCount == 0) {
-                        mc.player.sendSystemMessage(Component.literal("§a[PVE] Крафтим броню..."));
+                        mc.player.sendSystemMessage(Component.literal("§a[PVE] Крафтим броню (убедись, что сетка заполнена!)..."));
                     }
-                    // Забираем результат (слот 0)
+                    // Бот будет быстро кликать по слоту результата (0).
+                    // ВАЖНО: Чтобы это работало, тебе нужно использовать мод на быстрый крафт (например, JEI) 
+                    // или один раз закинуть предметы в сетку, чтобы сервер разрешил крафтить.
                     clickSlot(0, 0, ContainerInput.QUICK_MOVE);
                     craftCount++;
                     if (craftCount > 40) { 
@@ -181,7 +183,7 @@ public class PveBotManager {
 
             case COMBINE_ARMOR:
                 if (screen != null) {
-                    // Просто закрываем наковальню (логика соединения зависит от сервера)
+                    // Пока что просто закрываем наковальню, чтобы не было багов с зависанием.
                     mc.player.closeContainer();
                     state = State.TP_505;
                     nextActionTime = System.currentTimeMillis() + 100;
@@ -290,11 +292,16 @@ public class PveBotManager {
         return -1;
     }
 
-    private static int countCustomEmeraldsInInventory(Minecraft mc) {
+    // ИСПРАВЛЕННЫЙ ПОДСЧЕТ: ТЕПЕРЬ СЧИТАЕТ И НАСТОЯЩИЕ, И БУМАЖНЫЕ ИЗУМРУДЫ
+    private static int countEmeraldsInInventory(Minecraft mc) {
         int count = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
-            if (isCustomEmerald(mc.player.getInventory().getItem(i))) {
-                count += mc.player.getInventory().getItem(i).getCount();
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (stack.isEmpty()) continue;
+            
+            // Если это настоящий изумруд ИЛИ наша бумажка с CMD 19
+            if (stack.getItem() == Items.EMERALD || isCustomEmerald(stack)) {
+                count += stack.getCount();
             }
         }
         return count;
