@@ -24,17 +24,19 @@ public class PveBotManager {
         BUY_EMERALDS,
         OPEN_CRAFT, CRAFTING_ARMOR, VERIFY_ARMOR,
         TP_504, WAIT_504, COMBINE_ARMOR,
-        TP_505, WAIT_11S_505, SELL_LOOP, WAIT_FOR_BUY, RELIST_AH
+        TP_505, WAIT_11S_505, 
+        SELL_LOOP, CHECK_ITEM_SOLD, RELIST_AH, ECONOMY_503
     }
 
     public static State state = State.IDLE;
     public static boolean isRunning = false;
     public static long nextActionTime = 0;
 
-    private static int retryCount = 0;
     private static int shopRetry = 0;
     private static int hotbarSlot = 0;
     private static int craftStage = 0;
+    private static int sellAttempt = 0; // 1 = первая попытка, 2 = вторая
+    private static int economyStage = 0; // 0 = тп, 1 = инвест, 2 = виздроу
 
     // Наковальня
     private static int anvilStage = 0;
@@ -61,7 +63,6 @@ public class PveBotManager {
         isRunning = true;
         state = State.TP_503;
         nextActionTime = System.currentTimeMillis();
-        retryCount = 0;
         shopRetry = 0;
         hotbarSlot = 0;
         craftStage = 0;
@@ -74,8 +75,9 @@ public class PveBotManager {
         hotbarTransferSrc = -1;
         hotbarTransferDst = -1;
         ahStage = 0;
+        sellAttempt = 0;
+        economyStage = 0;
         
-        PveBotConfig.itemBought = false;
         PveBotConfig.itemsRelisted = false;
         PveBotConfig.isTeleporting = true;
         PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
@@ -331,76 +333,127 @@ public class PveBotManager {
 
             case SELL_LOOP:
                 doAntiAfk(mc);
-                if (hotbarSlot > 8) {
-                    hotbarSlot = 0;
-                    state = State.TP_503;
-                    nextActionTime = System.currentTimeMillis() + 100;
+                
+                // Ищем ЛЮБУЮ броню в хотбаре (0-8)
+                int targetSlot = -1;
+                for (int i = 0; i < 9; i++) {
+                    ItemStack s = mc.player.getInventory().getItem(i);
+                    if (!s.isEmpty() && isSellableArmor(s)) {
+                        targetSlot = i;
+                        break;
+                    }
+                }
+
+                if (targetSlot == -1) {
+                    // В хотбаре пусто! Идем на 503
+                    state = State.ECONOMY_503;
+                    economyStage = 0;
+                    nextActionTime = System.currentTimeMillis();
                     break;
                 }
 
-                ItemStack stack = mc.player.getInventory().getItem(hotbarSlot);
-                if (stack.isEmpty() || !isSellableArmor(stack)) {
-                    hotbarSlot++; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
-                } else {
-                    ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
-                    mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
-                    PveBotConfig.itemBought = false;
-                    PveBotConfig.ahSellStartTime = System.currentTimeMillis();
-                    state = State.WAIT_FOR_BUY;
-                    nextActionTime = System.currentTimeMillis() + 1000;
-                }
+                // Берем предмет в руку и продаем
+                hotbarSlot = targetSlot;
+                ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
+                mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
+                sellAttempt = 1;
+                state = State.CHECK_ITEM_SOLD;
+                nextActionTime = System.currentTimeMillis() + 1000; // Ждем 1 сек
                 break;
 
-            case WAIT_FOR_BUY:
+            case CHECK_ITEM_SOLD:
                 doAntiAfk(mc);
-                if (PveBotConfig.itemBought) {
-                    PveBotConfig.itemBought = false;
-                    hotbarSlot++;
+                ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
+                ItemStack currentHand = mc.player.getInventory().getItem(hotbarSlot);
+                
+                if (currentHand.isEmpty() || !isSellableArmor(currentHand)) {
+                    // ПРОДАЛОСЬ! Предмета больше нет.
+                    sellAttempt = 0;
                     state = State.SELL_LOOP;
                     nextActionTime = System.currentTimeMillis() + 500;
-                    break;
-                }
-                
-                if (System.currentTimeMillis() - PveBotConfig.ahSellStartTime > 60000) {
-                    state = State.RELIST_AH; 
-                    ahStage = 0;
-                    PveBotConfig.itemsRelisted = false;
-                    mc.player.connection.sendCommand("ah");
-                    nextActionTime = System.currentTimeMillis() + 300;
                 } else {
-                    nextActionTime = System.currentTimeMillis() + 500;
+                    // Предмет всё еще в руке
+                    if (sellAttempt == 1) {
+                        // Первый раз не сработал, пробуем второй
+                        mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
+                        sellAttempt = 2;
+                        nextActionTime = System.currentTimeMillis() + 1000; // Ждем еще 1 сек
+                    } else {
+                        // Второй раз не сработал — АУКЦИОН ЗАБИТ
+                        state = State.RELIST_AH;
+                        ahStage = 0;
+                        sellAttempt = 0;
+                        nextActionTime = System.currentTimeMillis();
+                    }
                 }
                 break;
 
             case RELIST_AH:
                 if (ahStage == 0) {
-                    if (screen == null) {
-                        mc.player.connection.sendCommand("ah");
-                        nextActionTime = System.currentTimeMillis() + 300;
-                        break;
-                    }
-                    int storageSlot = findSlotByName(mc, "Хранилище");
-                    if (storageSlot != -1) { clickSlot(storageSlot); } else { clickSlot(49); }
+                    PveBotConfig.itemsRelisted = false;
+                    mc.player.connection.sendCommand("ah");
                     ahStage = 1;
-                    nextActionTime = System.currentTimeMillis() + 300;
+                    nextActionTime = System.currentTimeMillis() + 500;
                 } else if (ahStage == 1) {
-                    clickSlot(52);
-                    ahStage = 2;
-                    nextActionTime = System.currentTimeMillis() + 200;
+                    if (screen != null) {
+                        int storageSlot = findSlotByName(mc, "Хранилище");
+                        if (storageSlot != -1) {
+                            clickSlot(storageSlot);
+                            ahStage = 2;
+                            nextActionTime = System.currentTimeMillis() + 500;
+                        } else {
+                            nextActionTime = System.currentTimeMillis() + 200;
+                        }
+                    } else {
+                        nextActionTime = System.currentTimeMillis() + 200;
+                    }
                 } else if (ahStage == 2) {
-                    mc.player.closeContainer();
-                    ahStage = 3;
-                    PveBotConfig.relistingStartTime = System.currentTimeMillis();
-                    nextActionTime = System.currentTimeMillis() + 200;
-                } else if (ahStage == 3) {
-                    if (PveBotConfig.itemsRelisted || System.currentTimeMillis() - PveBotConfig.relistingStartTime > 5000) {
-                        PveBotConfig.itemsRelisted = false;
-                        state = State.WAIT_FOR_BUY; 
-                        PveBotConfig.ahSellStartTime = System.currentTimeMillis(); 
+                    if (screen != null) {
+                        clickSlot(52); // Перевыставить
+                        ahStage = 3;
                         nextActionTime = System.currentTimeMillis() + 500;
                     } else {
                         nextActionTime = System.currentTimeMillis() + 200;
                     }
+                } else if (ahStage == 3) {
+                    mc.player.closeContainer();
+                    ahStage = 4;
+                    PveBotConfig.relistingStartTime = System.currentTimeMillis();
+                    nextActionTime = System.currentTimeMillis() + 1000;
+                } else if (ahStage == 4) {
+                    // Ждем сообщение "Предметы успешно перевыставлены"
+                    if (PveBotConfig.itemsRelisted || System.currentTimeMillis() - PveBotConfig.relistingStartTime > 5000) {
+                        PveBotConfig.itemsRelisted = false;
+                        ahStage = 0;
+                        state = State.SELL_LOOP;
+                        nextActionTime = System.currentTimeMillis() + 500;
+                    } else {
+                        nextActionTime = System.currentTimeMillis() + 200;
+                    }
+                }
+                break;
+
+            case ECONOMY_503:
+                doAntiAfk(mc);
+                if (economyStage == 0) {
+                    mc.player.connection.sendCommand("an" + PveBotConfig.craftAnarchy);
+                    PveBotConfig.isTeleporting = true;
+                    economyStage = 1;
+                    nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay;
+                } else if (economyStage == 1) {
+                    PveBotConfig.isTeleporting = false;
+                    PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
+                    saveCoords(mc);
+                    mc.player.connection.sendCommand("clan invest 1200000");
+                    economyStage = 2;
+                    nextActionTime = System.currentTimeMillis() + 1000;
+                } else if (economyStage == 2) {
+                    mc.player.connection.sendCommand("clan withdraw 480000");
+                    economyStage = 3;
+                    nextActionTime = System.currentTimeMillis() + 1000;
+                } else if (economyStage == 3) {
+                    state = State.WAIT_503; // Возвращаемся к магазину
+                    nextActionTime = System.currentTimeMillis();
                 }
                 break;
         }
