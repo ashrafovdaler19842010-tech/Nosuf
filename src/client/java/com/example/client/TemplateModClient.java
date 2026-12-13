@@ -13,23 +13,20 @@ public class TemplateModClient implements ClientModInitializer {
     
     @Override
     public void onInitializeClient() {
-        // 🔥 ВОТ ЭТО БЫЛО ПОТЕРЯНО — БЕЗ ЭТОГО БОТ НЕ РАБОТАЕТ
+        // Тикер
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (PveBotManager.isRunning) {
                 PveBotManager.tick();
             }
         });
 
-        // Перехватчик команд (не отправляет их на сервер)
+        // Перехватчик команд
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !handleCommand(message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> !handleCommand(command));
 
-        // Слушатель чата для аукциона
+        // Слушатель чата (ждем только сообщение о перевыставлении)
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String text = message.getString();
-            if (text.contains("У вас купили") || text.contains("У Вас купили")) {
-                PveBotConfig.itemBought = true;
-            }
             if (text.contains("Предметы успешно перевыставлены")) {
                 PveBotConfig.itemsRelisted = true;
             }
