@@ -176,7 +176,6 @@ public class PveBotManager {
             // === НОВОЕ: Покупка через ПКМ + подтверждение ===
             case BUY_EMERALDS:
                 if (screen == null) {
-                    // Магазин закрылся, переоткрываем
                     mc.player.connection.sendCommand("shop");
                     nextActionTime = System.currentTimeMillis() + 500;
                     break;
@@ -195,7 +194,6 @@ public class PveBotManager {
                     state = State.BUY_CONFIRM;
                     nextActionTime = System.currentTimeMillis() + 800;
                 } else {
-                    // Изумруда нет в текущем окне — заходим в магазин (слот 20)
                     clickSlot(20);
                     nextActionTime = System.currentTimeMillis() + 500;
                 }
@@ -344,7 +342,6 @@ public class PveBotManager {
             case WAIT_11S_505:
                 PveBotConfig.isTeleporting = false;
 
-                // Прошло 11 секунд — к продаже
                 if (System.currentTimeMillis() - PveBotConfig.lastTeleportTo505 >= 11000) {
                     if (screen != null) mc.player.closeContainer();
                     state = State.SELL_LOOP;
@@ -354,55 +351,55 @@ public class PveBotManager {
                     break;
                 }
 
-                // Чужой экран — закрываем
                 if (screen != null && !(screen instanceof InventoryScreen)) {
                     mc.player.closeContainer();
                     nextActionTime = System.currentTimeMillis() + 200;
                     break;
                 }
 
-                // === ИСПРАВЛЕНО: прямое открытие инвентаря без keyInventory ===
                 if (hotbarTransferStage == 0) {
                     if (System.currentTimeMillis() > PveBotConfig.antiAfkFreezeUntil) {
                         if (screen == null) {
-                            // Прямой setScreen - клиентски, без пакетов
-                            mc.setScreen(new InventoryScreen(mc.player));
+                            mc.options.keyInventory.setDown(true); // Держим 1 тик
                         }
                         hotbarTransferStage = 1;
-                        nextActionTime = System.currentTimeMillis() + 300;
+                        nextActionTime = System.currentTimeMillis() + 100;
                     } else {
                         nextActionTime = System.currentTimeMillis() + 100;
                     }
                 } else if (hotbarTransferStage == 1) {
+                    mc.options.keyInventory.setDown(false); // Отпускаем
+                    hotbarTransferStage = 2;
+                    nextActionTime = System.currentTimeMillis() + 500;
+                } else if (hotbarTransferStage == 2) {
                     if (screen instanceof InventoryScreen) {
-                        hotbarTransferStage = 2;
+                        hotbarTransferStage = 3;
                         nextActionTime = System.currentTimeMillis() + 200;
                     } else {
-                        // Не открылось — пробуем еще раз
-                        mc.setScreen(new InventoryScreen(mc.player));
-                        nextActionTime = System.currentTimeMillis() + 300;
+                        hotbarTransferStage = 0;
+                        nextActionTime = System.currentTimeMillis() + 500;
                     }
-                } else if (hotbarTransferStage == 2) {
+                } else if (hotbarTransferStage == 3) {
                     int[] move = findItemToMoveToHotbar(mc);
                     if (move != null) {
                         hotbarTransferSrc = move[0];
                         hotbarTransferDst = move[1];
                         clickSlot(hotbarTransferSrc, 0, ContainerInput.PICKUP);
-                        hotbarTransferStage = 3;
+                        hotbarTransferStage = 4;
                         nextActionTime = System.currentTimeMillis() + 250;
                     } else {
-                        hotbarTransferStage = 4;
+                        hotbarTransferStage = 5;
                         nextActionTime = System.currentTimeMillis() + 200;
                     }
-                } else if (hotbarTransferStage == 3) {
-                    clickSlot(hotbarTransferDst, 0, ContainerInput.PICKUP);
-                    hotbarTransferStage = 2;
-                    nextActionTime = System.currentTimeMillis() + 250;
                 } else if (hotbarTransferStage == 4) {
-                    mc.player.closeContainer();
-                    hotbarTransferStage = 5;
-                    nextActionTime = System.currentTimeMillis() + 500;
+                    clickSlot(hotbarTransferDst, 0, ContainerInput.PICKUP);
+                    hotbarTransferStage = 3;
+                    nextActionTime = System.currentTimeMillis() + 250;
                 } else if (hotbarTransferStage == 5) {
+                    mc.player.closeContainer();
+                    hotbarTransferStage = 6;
+                    nextActionTime = System.currentTimeMillis() + 500;
+                } else if (hotbarTransferStage == 6) {
                     nextActionTime = System.currentTimeMillis() + 100;
                 }
                 break;
@@ -742,7 +739,8 @@ public class PveBotManager {
 
             new Thread(() -> {
                 try { Thread.sleep(50); } catch (InterruptedException ignored) {}
-                mc.options.keyUp.setDown(false); mc.options.keyDown.setDown(false); PveBotConfig.isAntiAfkMoving = false;
+                mc.options.keyUp.setDown(false); mc.options.keyDown.setDown(false);
+                PveBotConfig.isAntiAfkMoving = false;
             }).start();
             PveBotConfig.lastAntiAfkAction = now;
         }
