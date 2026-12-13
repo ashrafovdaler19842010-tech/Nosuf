@@ -5,50 +5,37 @@ import com.example.client.util.ChatCommandHandler;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.client.KeyMapping;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-// ИСПРАВЛЕНО: Identifier теперь в net.minecraft.resources
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 public class TemplateModClient implements ClientModInitializer {
-    private static KeyMapping dumpSlotsKey;
-
     @Override
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // ИСПРАВЛЕНО: используем Identifier.fromNamespaceAndPath
-        KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath("nosuf", "main")
-        );
+        // Событие перехватывает нажатия клавиш, пока открыт GUI
+        ScreenKeyboardEvents.ALLOW_KEY_PRESS.register((screen, key, scancode, modifiers) -> {
+            // Если открыт любой контейнер (сундук, верстак и т.д.) и нажата клавиша C
+            if (screen instanceof AbstractContainerScreen && key == InputConstants.KEY_C) {
+                dumpSlotsToClipboard(Minecraft.getInstance());
+                return false; // Отменяем ввод, чтобы 'c' не писалась в поиске
+            }
+            return true; // Остальные клавиши работают как обычно
+        });
 
-        // Регистрация бинда на клавишу C
-        dumpSlotsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.nosuf.dump_slots",
-                InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_C,
-                CATEGORY
-        ));
-
+        // Запуск тика бота
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
-
-            // Проверка нажатия клавиши C
-            while (dumpSlotsKey.consumeClick()) {
-                dumpSlotsToClipboard(client);
-            }
-
-            // Запуск логики PVE-бота каждый тик
             PveBotManager.tick();
         });
     }
 
     private void dumpSlotsToClipboard(Minecraft client) {
-        if (client.player.containerMenu == null || client.player.containerMenu.slots.isEmpty()) {
+        if (client.player == null || client.player.containerMenu == null || client.player.containerMenu.slots.isEmpty()) {
             client.player.sendSystemMessage(Component.literal("§cМеню не открыто!"));
             return;
         }
@@ -60,17 +47,19 @@ public class TemplateModClient implements ClientModInitializer {
                 String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
                 String displayName = stack.getHoverName().getString();
                 int count = stack.getCount();
-                String nbt = stack.getComponents().toString();
+                // Достаем АБСОЛЮТНО ВСЕ компоненты (включая CustomModelData, Lore, NBT)
+                String components = stack.getComponents().toString(); 
 
-                sb.append("Слот ").append(i).append(": ").append(itemId)
-                  .append(" | Имя: ").append(displayName)
-                  .append(" | Кол-во: ").append(count)
-                  .append("\nДоп: ").append(nbt).append("\n");
+                sb.append("Слот ").append(i).append(":\n")
+                  .append("  ID: ").append(itemId).append("\n")
+                  .append("  Имя: ").append(displayName).append("\n")
+                  .append("  Кол-во: ").append(count).append("\n")
+                  .append("  Данные: ").append(components).append("\n\n");
             }
         }
         sb.append("--- КОНЕЦ СПИСКА ---");
 
         client.keyboardHandler.setClipboard(sb.toString());
-        client.player.sendSystemMessage(Component.literal("§a[PVE] Информация о слотах скопирована в буфер обмена!"));
+        client.player.sendSystemMessage(Component.literal("§a[PVE] Полные данные о слотах скопированы в буфер!"));
     }
 }
