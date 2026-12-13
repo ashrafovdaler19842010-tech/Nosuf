@@ -5,9 +5,8 @@ public class PveBotConfig {
     public static int anvilAnarchy = 504;
     public static int sellAnarchy = 505;
 
-    public static int sellPrice = 300000; // поставил как на скрине
+    public static int sellPrice = 300000;
 
-    // Задержки
     public static int clickDelay = 150;
     public static int actionDelay = 150;
     public static int warpDelay = 1000; // 1 секунда между анками
@@ -19,10 +18,11 @@ public class PveBotConfig {
     public static boolean isAntiAfkMoving = false;
     public static boolean isTeleporting = false;
     public static long antiAfkFreezeUntil = 0;
-
     public static long lastTeleportTo505 = 0; 
     
-    // Аукцион
-    public static boolean itemBought = false; // Слушатель чата ставит true, когда видит "У вас купили"
-    public static long ahSellStartTime = 0;   // Время начала продажи текущего слота
+    // Флаги аукциона
+    public static boolean itemBought = false;
+    public static boolean itemsRelisted = false;
+    public static long ahSellStartTime = 0;
+    public static long relistingStartTime = 0;
 }
