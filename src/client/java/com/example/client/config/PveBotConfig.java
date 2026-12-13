@@ -7,9 +7,10 @@ public class PveBotConfig {
     
     public static int sellPrice = 100000;
     
-    public static int clickDelay = 50;   // Задержка шифт+ЛКМ (50 мс)
-    public static int actionDelay = 200; // Задержка между свапом
-    public static int warpDelay = 4000;  // Ждем 4 сек после /an
+    // СНИЖЕННЫЕ ЗАДЕРЖКИ (как ты просил)
+    public static int clickDelay = 50;   
+    public static int actionDelay = 50; 
+    public static int warpDelay = 1000;  // 1 секунда после телепорта
     
     public static double lastX = 0, lastY = 0, lastZ = 0;
     public static long hubTimer = 0;
@@ -17,4 +18,7 @@ public class PveBotConfig {
     public static long lastAntiAfkAction = 0;
     public static boolean isAntiAfkMoving = false;
     public static boolean isTeleporting = false; 
+    
+    // Таймер заморозки после телепорта (3 секунды)
+    public static long antiAfkFreezeUntil = 0;
 }
