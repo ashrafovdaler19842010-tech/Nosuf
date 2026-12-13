@@ -438,15 +438,14 @@ public class PveBotManager {
                 } else {
                     ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
                     mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
-                    PveBotConfig.itemBought = false; // Сбрасываем флаг
-                    PveBotConfig.ahSellStartTime = System.currentTimeMillis(); // Запоминаем время
+                    PveBotConfig.itemBought = false;
+                    PveBotConfig.ahSellStartTime = System.currentTimeMillis();
                     state = State.WAIT_FOR_BUY;
-                    retryCount = 0;
-                    nextActionTime = System.currentTimeMillis() + 150;
+                    nextActionTime = System.currentTimeMillis() + 1000;
                 }
                 break;
 
-            // === ЖДЕМ ПОКУПКИ ИЛИ ПЕРЕВЫСТАВЛЯЕМ ===
+            // === ЖДЕМ ПОКУПКИ (60 СЕК) ===
             case WAIT_FOR_BUY:
                 doAntiAfk(mc);
                 
@@ -465,9 +464,8 @@ public class PveBotManager {
                     ahStage = 0;
                     PveBotConfig.itemsRelisted = false;
                     mc.player.connection.sendCommand("ah");
-                    nextActionTime = System.currentTimeMillis() + 300; // Ждем открытия
+                    nextActionTime = System.currentTimeMillis() + 300;
                 } else {
-                    // Ждем дальше
                     nextActionTime = System.currentTimeMillis() + 500;
                 }
                 break;
@@ -480,15 +478,15 @@ public class PveBotManager {
                         nextActionTime = System.currentTimeMillis() + 300;
                         break;
                     }
-                    // 1. Ищем "Хранилище" в первом сундуке
+                    // 1. Ищем "Хранилище"
                     int storageSlot = findSlotByName(mc, "Хранилище");
                     if (storageSlot != -1) {
                         clickSlot(storageSlot);
                     } else {
-                        clickSlot(49); // Фолбэк, если не нашли по имени
+                        clickSlot(49); // Фолбэк
                     }
                     ahStage = 1;
-                    nextActionTime = System.currentTimeMillis() + 300; // Ждем 2-й сундук
+                    nextActionTime = System.currentTimeMillis() + 300;
                 } else if (ahStage == 1) {
                     // 2. Кликаем "Перевыставить" (слот 52)
                     clickSlot(52);
@@ -501,11 +499,11 @@ public class PveBotManager {
                     PveBotConfig.relistingStartTime = System.currentTimeMillis();
                     nextActionTime = System.currentTimeMillis() + 200;
                 } else if (ahStage == 3) {
-                    // Ждем сообщение об успехе
+                    // Ждем сообщение
                     if (PveBotConfig.itemsRelisted || System.currentTimeMillis() - PveBotConfig.relistingStartTime > 5000) {
                         PveBotConfig.itemsRelisted = false;
-                        state = State.WAIT_FOR_BUY; // Снова ждем покупки этого же слота
-                        PveBotConfig.ahSellStartTime = System.currentTimeMillis(); // Сбрасываем таймер 60 сек
+                        state = State.WAIT_FOR_BUY; 
+                        PveBotConfig.ahSellStartTime = System.currentTimeMillis(); // Сброс таймера
                         nextActionTime = System.currentTimeMillis() + 500;
                     } else {
                         nextActionTime = System.currentTimeMillis() + 200;
@@ -550,10 +548,10 @@ public class PveBotManager {
 
     private static int[] getRecipeSlots(int armorType) {
         switch (armorType) {
-            case 0: return new int[]{1, 2, 3, 4, 6};              // Шлем: 5
-            case 1: return new int[]{1, 3, 4, 5, 6, 7, 8, 9};     // Нагрудник: 8 (НЕ 9!)
-            case 2: return new int[]{1, 2, 3, 4, 6, 7, 9};        // Поножи: 7
-            case 3: return new int[]{4, 6, 7, 9};                 // Ботинки: 4
+            case 0: return new int[]{1, 2, 3, 4, 6};              
+            case 1: return new int[]{1, 3, 4, 5, 6, 7, 8, 9};     
+            case 2: return new int[]{1, 2, 3, 4, 6, 7, 9};        
+            case 3: return new int[]{4, 6, 7, 9};                 
             default: return new int[]{};
         }
     }
