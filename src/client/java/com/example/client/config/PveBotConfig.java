@@ -8,7 +8,7 @@ public class PveBotConfig {
     public static int sellPrice = 100000;
 
     public static int clickDelay = 150;
-    public static int actionDelay = 150;
+    public static int actionDelay = 200;  // было 150 → теперь 200 (крафт медленнее)
     public static int warpDelay = 1500;
 
     public static double lastX = 0, lastY = 0, lastZ = 0;
@@ -20,11 +20,9 @@ public class PveBotConfig {
     public static long antiAfkFreezeUntil = 0;
 
     public static long lastTeleportTo505 = 0;
-    
-    // --- ДЛЯ АУКЦИОНА ---
+
     public static boolean itemsRelisted = false;
     public static long relistingStartTime = 0;
 
-    // --- ДЛЯ АНТИ-КИКА ---
-    public static int currentTargetAnarchy = 0; 
+    public static int currentTargetAnarchy = 0;
 }
