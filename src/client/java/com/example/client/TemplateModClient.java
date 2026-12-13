@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -18,22 +19,20 @@ public class TemplateModClient implements ClientModInitializer {
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // Регистрируем событие клавиатуры для каждого нового экрана
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof AbstractContainerScreen) {
-                // Привязываем событие allowKeyPress к текущему экрану
-                ScreenKeyboardEvents.allowKeyPress(screen).register((screenInstance, key, scancode, modifiers) -> {
-                    // Проверяем, что нажата именно клавиша C
-                    if (key == InputConstants.KEY_C) {
+                // В 26.3 лямбда принимает (Screen, KeyEvent)
+                ScreenKeyboardEvents.allowKeyPress(screen).register((screenInstance, event) -> {
+                    // event.key() возвращает код клавиши (с учётом SDL3)
+                    if (event.key() == InputConstants.KEY_C) {
                         dumpSlotsToClipboard(Minecraft.getInstance());
-                        return false; // Отменяем стандартную обработку клавиши (чтобы 'c' не писалась в поиске)
+                        return false; // Отменяем стандартную обработку
                     }
-                    return true; // Остальные клавиши пропускаем
+                    return true;
                 });
             }
         });
 
-        // Запуск тика бота
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) return;
             PveBotManager.tick();
@@ -53,8 +52,7 @@ public class TemplateModClient implements ClientModInitializer {
                 String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
                 String displayName = stack.getHoverName().getString();
                 int count = stack.getCount();
-                // Достаем АБСОЛЮТНО ВСЕ компоненты (включая CustomModelData, Lore, NBT)
-                String components = stack.getComponents().toString(); 
+                String components = stack.getComponents().toString();
 
                 sb.append("Слот ").append(i).append(":\n")
                   .append("  ID: ").append(itemId).append("\n")
