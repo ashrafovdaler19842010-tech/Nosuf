@@ -2,6 +2,7 @@ package com.example.client.pve;
 
 import com.example.client.config.PveBotConfig;
 import com.example.client.mixin.InventoryAccessor;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -359,21 +360,21 @@ public class PveBotManager {
                 }
                 
                 if (hotbarTransferStage == 0) {
-                    // Если экран уже открыт, пропускаем нажатие
                     if (screen instanceof InventoryScreen) {
                         hotbarTransferStage = 2;
                         nextActionTime = System.currentTimeMillis() + 200;
                     } else {
-                        KeyMapping.click(mc.options.keyInventory.getKey()); // Эмуляция нажатия E
+                        // Эмуляция нажатия клавиши E
+                        KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
                         hotbarTransferStage = 1;
-                        nextActionTime = System.currentTimeMillis() + 300; // Ждем открытия
+                        nextActionTime = System.currentTimeMillis() + 300;
                     }
                 } else if (hotbarTransferStage == 1) {
                     if (screen instanceof InventoryScreen) {
                         hotbarTransferStage = 2;
                         nextActionTime = System.currentTimeMillis() + 200;
                     } else {
-                        KeyMapping.click(mc.options.keyInventory.getKey()); // Пробуем снова
+                        KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
                         nextActionTime = System.currentTimeMillis() + 300;
                     }
                 } else if (hotbarTransferStage == 2) {
