@@ -4,12 +4,13 @@ import com.example.client.config.PveBotConfig;
 import com.example.client.mixin.InventoryAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.SwingAnimation;
 
 public class PveBotManager {
@@ -32,7 +33,7 @@ public class PveBotManager {
     private static int hotbarSlot = 0;
     private static int craftCount = 0;
     private static int buyAttempts = 0;
-    private static int menuWaitCounter = 0; // Новый счетчик для долгого ожидания меню
+    private static int menuWaitCounter = 0;
 
     public static void start() {
         isRunning = true;
@@ -88,8 +89,8 @@ public class PveBotManager {
                 if (screen != null) {
                     clickSlot(20);
                     state = State.WAIT_MENU_1;
-                    menuWaitCounter = 0; // Сбрасываем счетчик
-                    nextActionTime = System.currentTimeMillis() + 2000; // Даем серверу время на "анимацию"
+                    menuWaitCounter = 0;
+                    nextActionTime = System.currentTimeMillis() + 2000; 
                 } else {
                     shopRetry++;
                     if (shopRetry < 3) {
@@ -102,19 +103,16 @@ public class PveBotManager {
                 break;
 
             case WAIT_MENU_1:
-                // Просто ждем, пока сервер пришлет пакет о новом экране
                 if (screen != null) {
                     state = State.WAIT_MENU_2;
                     nextActionTime = System.currentTimeMillis();
                 } else {
-                    // Если экран все еще старый, ждем дальше
                     nextActionTime = System.currentTimeMillis() + 500;
                 }
                 break;
 
             case WAIT_MENU_2:
-                // Здесь мы "щупаем" инвентарь. Если изумруд появился — значит, меню загрузилось.
-                int emeraldSlot = findSlotWithItem(mc, Items.EMERALD);
+                int emeraldSlot = findEmeraldSlot(mc);
                 if (emeraldSlot != -1) {
                     retryCount = 0;
                     buyAttempts = 0;
@@ -122,29 +120,24 @@ public class PveBotManager {
                     nextActionTime = System.currentTimeMillis();
                 } else {
                     menuWaitCounter++;
-                    // Ждем до 15 раз по 1 секунде (15 секунд), так как FunTime может тупить
                     if (menuWaitCounter > 15) { 
                         mc.player.sendSystemMessage(Component.literal("§c[PVE] Магазин так и не открылся. Пропускаем."));
                         mc.player.closeContainer();
                         state = State.OPEN_CRAFT;
                         nextActionTime = System.currentTimeMillis() + 500;
                     } else {
-                        // Крутим головой, пока ждем (анти-афк)
                         mc.player.setYRot(mc.player.getYRot() + (float)(Math.random() * 4 - 2));
-                        nextActionTime = System.currentTimeMillis() + 1000; // Проверяем раз в секунду
+                        nextActionTime = System.currentTimeMillis() + 1000; 
                     }
                 }
                 break;
 
             case BUY_EMERALDS:
                 if (screen != null) {
-                    int slot = findSlotWithItem(mc, Items.EMERALD);
+                    int slot = findEmeraldSlot(mc);
                     if (slot != -1) {
-                        boolean oldShift = mc.options.keyShift.isDown();
-                        mc.options.keyShift.setDown(true);
+                        // Кликаем Shift+ЛКМ
                         clickSlot(slot, 0, ContainerInput.QUICK_MOVE);
-                        mc.options.keyShift.setDown(oldShift);
-
                         retryCount++;
                         if (retryCount >= 3) {
                             state = State.CHECK_EMERALDS;
@@ -161,7 +154,8 @@ public class PveBotManager {
 
             case CHECK_EMERALDS:
                 if (screen != null) {
-                    int count = countItemInInventory(mc, Items.EMERALD);
+                    // Считаем купленные "бумажные" изумруды
+                    int count = countCustomEmeraldsInInventory(mc);
                     if (count < 192) { 
                         buyAttempts++;
                         if (buyAttempts > 15) {
@@ -296,6 +290,8 @@ public class PveBotManager {
         }
     }
 
+    // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
+
     private static void clickSlot(int slot) {
         clickSlot(slot, 0, ContainerInput.PICKUP);
     }
@@ -312,23 +308,39 @@ public class PveBotManager {
         mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
     }
 
-    private static int findSlotWithItem(Minecraft mc, net.minecraft.world.item.Item item) {
+    /** Проверяет, является ли предмет "фейковым" изумрудом (Бумага + CMD 19.0) */
+    private static boolean isCustomEmerald(ItemStack stack) {
+        if (stack.isEmpty() || stack.getItem() != Items.PAPER) return false;
+        
+        // Проверяем компонент CustomModelData
+        CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+        if (cmd != null) {
+            // В дампе видно floats=[19.0]
+            return cmd.floats().contains(19.0f);
+        }
+        return false;
+    }
+
+    /** Ищет слот с кастомным изумрудом в открытом меню */
+    private static int findEmeraldSlot(Minecraft mc) {
         if (mc.player == null || mc.player.containerMenu == null) return -1;
         for (int i = 0; i < mc.player.containerMenu.slots.size(); i++) {
-            Slot slot = mc.player.containerMenu.getSlot(i);
-            ItemStack stack = slot.getItem();
-            if (!stack.isEmpty() && stack.getItem() == item) {
+            ItemStack stack = mc.player.containerMenu.getSlot(i).getItem();
+            if (isCustomEmerald(stack)) {
                 return i;
             }
         }
         return -1;
     }
 
-    private static int countItemInInventory(Minecraft mc, net.minecraft.world.item.Item item) {
+    /** Считает кастомные изумруды в инвентаре игрока */
+    private static int countCustomEmeraldsInInventory(Minecraft mc) {
         int count = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
-            if (stack.getItem() == item) count += stack.getCount();
+            if (isCustomEmerald(stack)) {
+                count += stack.getCount();
+            }
         }
         return count;
     }
