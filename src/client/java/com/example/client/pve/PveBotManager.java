@@ -35,6 +35,11 @@ public class PveBotManager {
     private static int craftCount = 0;
     private static int craftStage = 0; 
 
+    // Переменные для наковальни
+    private static int anvilStage = 0;
+    private static int anvilSlot1 = -1;
+    private static int anvilSlot2 = -1;
+
     public static void start() {
         isRunning = true;
         state = State.TP_503;
@@ -44,6 +49,7 @@ public class PveBotManager {
         hotbarSlot = 0;
         craftCount = 0;
         craftStage = 0;
+        anvilStage = 0;
         PveBotConfig.isTeleporting = true;
         PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; 
         Minecraft mc = Minecraft.getInstance();
@@ -116,7 +122,7 @@ public class PveBotManager {
                     if (shopRetry > 30) { 
                         mc.player.closeContainer();
                         state = State.OPEN_CRAFT;
-                        nextActionTime = System.currentTimeMillis() + 50;
+                        nextActionTime = System.currentTimeMillis() + 100;
                     } else nextActionTime = System.currentTimeMillis() + 100;
                 }
                 break;
@@ -124,17 +130,17 @@ public class PveBotManager {
             case BUY_EMERALDS:
                 if (screen != null) {
                     int emeralds = countEmeraldsInInventory(mc);
-                    if (emeralds >= 96) {
+                    if (emeralds >= 96) { // 1.5 стака = 96
                         mc.player.closeContainer();
                         state = State.OPEN_CRAFT;
-                        nextActionTime = System.currentTimeMillis() + 50;
+                        nextActionTime = System.currentTimeMillis() + 100;
                     } else {
                         int slot = findEmeraldSlot(mc);
                         if (slot != -1) {
                             clickSlot(slot, 0, ContainerInput.QUICK_MOVE);
-                            nextActionTime = System.currentTimeMillis() + 50; 
+                            nextActionTime = System.currentTimeMillis() + 100; 
                         } else {
-                            nextActionTime = System.currentTimeMillis() + 50;
+                            nextActionTime = System.currentTimeMillis() + 100;
                         }
                     }
                 }
@@ -148,6 +154,14 @@ public class PveBotManager {
 
             case CRAFTING_ARMOR:
                 if (screen != null) {
+                    // СТРОГО 16 ПРЕДМЕТОВ (4 сета по 4 элемента = 96 изумрудов)
+                    if (craftCount >= 16) {
+                        mc.player.closeContainer();
+                        state = State.TP_504;
+                        nextActionTime = System.currentTimeMillis() + 100;
+                        break;
+                    }
+
                     if (craftStage == 0) {
                         int emeraldInvSlot = findItemInInventory(mc, Items.EMERALD);
                         if (emeraldInvSlot == -1) {
@@ -160,11 +174,9 @@ public class PveBotManager {
                         int[] recipeSlots = getRecipeSlots(craftCount % 4);
                         
                         clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
-                        
                         for (int slot : recipeSlots) {
                             clickSlot(slot, 1, ContainerInput.PICKUP); 
                         }
-                        
                         clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
                         
                         craftStage = 1;
@@ -196,9 +208,40 @@ public class PveBotManager {
 
             case COMBINE_ARMOR:
                 if (screen != null) {
-                    mc.player.closeContainer();
-                    state = State.TP_505;
-                    nextActionTime = System.currentTimeMillis() + 100;
+                    // Очистка наковальни перед началом
+                    if (anvilStage == 0) {
+                        if (!mc.player.containerMenu.getSlot(0).getItem().isEmpty()) { clickSlot(0, 0, ContainerInput.QUICK_MOVE); nextActionTime = System.currentTimeMillis() + 100; break; }
+                        if (!mc.player.containerMenu.getSlot(1).getItem().isEmpty()) { clickSlot(1, 0, ContainerInput.QUICK_MOVE); nextActionTime = System.currentTimeMillis() + 100; break; }
+                        if (!mc.player.containerMenu.getSlot(2).getItem().isEmpty()) { clickSlot(2, 0, ContainerInput.QUICK_MOVE); nextActionTime = System.currentTimeMillis() + 100; break; }
+
+                        // Ищем пару для соединения
+                        int[] pair = findAnvilPair(mc);
+                        if (pair == null) {
+                            // Больше нечего соединять, идем продавать
+                            mc.player.closeContainer();
+                            state = State.TP_505;
+                            nextActionTime = System.currentTimeMillis() + 100;
+                        } else {
+                            anvilSlot1 = pair[0];
+                            anvilSlot2 = pair[1];
+                            anvilStage = 1;
+                            nextActionTime = System.currentTimeMillis() + 100;
+                        }
+                    } else if (anvilStage == 1) {
+                        clickSlot(anvilSlot1, 0, ContainerInput.PICKUP); 
+                        clickSlot(0, 0, ContainerInput.PICKUP); 
+                        anvilStage = 2;
+                        nextActionTime = System.currentTimeMillis() + 150;
+                    } else if (anvilStage == 2) {
+                        clickSlot(anvilSlot2, 0, ContainerInput.PICKUP); 
+                        clickSlot(1, 0, ContainerInput.PICKUP); 
+                        anvilStage = 3;
+                        nextActionTime = System.currentTimeMillis() + 150;
+                    } else if (anvilStage == 3) {
+                        clickSlot(2, 0, ContainerInput.QUICK_MOVE); 
+                        anvilStage = 0;
+                        nextActionTime = System.currentTimeMillis() + 200;
+                    }
                 }
                 break;
 
@@ -228,6 +271,7 @@ public class PveBotManager {
 
                 ItemStack stack = mc.player.getInventory().getItem(hotbarSlot);
                 
+                // ПРОДАЕМ ТОЛЬКО ЗАЩИТУ 5
                 if (stack.isEmpty() || !isSellableArmor(stack)) {
                     hotbarSlot++;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
@@ -262,7 +306,7 @@ public class PveBotManager {
             case AH_SELL:
                 if (screen != null) {
                     clickSlot(47);
-                    nextActionTime = System.currentTimeMillis() + 50;
+                    nextActionTime = System.currentTimeMillis() + 100;
                     clickSlot(53);
                     mc.player.closeContainer();
                     state = State.SELL_LOOP;
@@ -285,24 +329,50 @@ public class PveBotManager {
         }
     }
 
-    private static boolean isSellableArmor(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        
-        boolean isDiamondArmor = stack.is(Items.DIAMOND_HELMET) || 
-                                 stack.is(Items.DIAMOND_CHESTPLATE) || 
-                                 stack.is(Items.DIAMOND_LEGGINGS) || 
-                                 stack.is(Items.DIAMOND_BOOTS);
-        if (!isDiamondArmor) return false;
-        
-        var enchants = stack.get(DataComponents.ENCHANTMENTS);
-        if (enchants != null) {
-            for (var entry : enchants.entrySet()) {
-                if (entry.getKey().is(Enchantments.PROTECTION) && entry.getIntValue() >= 5) {
-                    return true;
+    // Поиск двух одинаковых броней с одинаковым уровнем защиты (меньше 5)
+    private static int[] findAnvilPair(Minecraft mc) {
+        for (int i = 3; i < mc.player.containerMenu.slots.size(); i++) { // С 3 слота начинается инвентарь игрока
+            ItemStack stack1 = mc.player.containerMenu.getSlot(i).getItem();
+            if (stack1.isEmpty() || !isArmor(stack1)) continue;
+            
+            int prot1 = getProtectionLevel(stack1);
+            if (prot1 == -1 || prot1 >= 5) continue; // Не соединяем пустые или уже максимальные
+
+            for (int j = i + 1; j < mc.player.containerMenu.slots.size(); j++) {
+                ItemStack stack2 = mc.player.containerMenu.getSlot(j).getItem();
+                if (stack2.isEmpty() || !stack2.is(stack1.getItem())) continue;
+                
+                int prot2 = getProtectionLevel(stack2);
+                if (prot2 == prot1) {
+                    return new int[]{i, j}; // Нашли пару!
                 }
             }
         }
-        return false;
+        return null;
+    }
+
+    // Проверка, является ли предмет броней
+    private static boolean isArmor(ItemStack stack) {
+        return stack.has(DataComponents.EQUIPPABLE);
+    }
+
+    // Получение уровня Защиты
+    private static int getProtectionLevel(ItemStack stack) {
+        var enchants = stack.get(DataComponents.ENCHANTMENTS);
+        if (enchants != null) {
+            for (var entry : enchants.entrySet()) {
+                if (entry.getKey().is(Enchantments.PROTECTION)) {
+                    return entry.getIntValue();
+                }
+            }
+        }
+        return -1;
+    }
+
+    // Продаем только броню с Защитой 5
+    private static boolean isSellableArmor(ItemStack stack) {
+        if (stack.isEmpty() || !isArmor(stack)) return false;
+        return getProtectionLevel(stack) == 5;
     }
 
     private static void clickSlot(int slot) {
