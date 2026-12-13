@@ -5,6 +5,7 @@ import com.example.client.util.ChatCommandHandler;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -17,14 +18,19 @@ public class TemplateModClient implements ClientModInitializer {
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // Событие перехватывает нажатия клавиш, пока открыт GUI
-        ScreenKeyboardEvents.ALLOW_KEY_PRESS.register((screen, key, scancode, modifiers) -> {
-            // Если открыт любой контейнер (сундук, верстак и т.д.) и нажата клавиша C
-            if (screen instanceof AbstractContainerScreen && key == InputConstants.KEY_C) {
-                dumpSlotsToClipboard(Minecraft.getInstance());
-                return false; // Отменяем ввод, чтобы 'c' не писалась в поиске
+        // Регистрируем событие клавиатуры для каждого нового экрана
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof AbstractContainerScreen) {
+                // Привязываем событие allowKeyPress к текущему экрану
+                ScreenKeyboardEvents.allowKeyPress(screen).register((screenInstance, key, scancode, modifiers) -> {
+                    // Проверяем, что нажата именно клавиша C
+                    if (key == InputConstants.KEY_C) {
+                        dumpSlotsToClipboard(Minecraft.getInstance());
+                        return false; // Отменяем стандартную обработку клавиши (чтобы 'c' не писалась в поиске)
+                    }
+                    return true; // Остальные клавиши пропускаем
+                });
             }
-            return true; // Остальные клавиши работают как обычно
         });
 
         // Запуск тика бота
