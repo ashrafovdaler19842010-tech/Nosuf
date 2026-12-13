@@ -8,10 +8,12 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 public class PveBotManager {
     public enum State { 
@@ -32,6 +34,7 @@ public class PveBotManager {
     private static int shopRetry = 0;
     private static int hotbarSlot = 0;
     private static int craftCount = 0;
+    private static int craftStage = 0; // 0: раскладка, 1: крафт
 
     public static void start() {
         isRunning = true;
@@ -41,8 +44,9 @@ public class PveBotManager {
         shopRetry = 0;
         hotbarSlot = 0;
         craftCount = 0;
+        craftStage = 0;
         PveBotConfig.isTeleporting = true;
-        PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; // Заморозка 3 сек
+        PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) saveCoords(mc);
     }
@@ -75,7 +79,7 @@ public class PveBotManager {
 
             case WAIT_503:
                 PveBotConfig.isTeleporting = false;
-                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; // 3 сек без движения
+                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; 
                 saveCoords(mc);
                 shopRetry = 0;
                 mc.player.connection.sendCommand("shop");
@@ -110,7 +114,7 @@ public class PveBotManager {
                     nextActionTime = System.currentTimeMillis();
                 } else {
                     shopRetry++;
-                    if (shopRetry > 30) { // Ждем до 3 сек
+                    if (shopRetry > 30) { 
                         mc.player.closeContainer();
                         state = State.OPEN_CRAFT;
                         nextActionTime = System.currentTimeMillis() + 50;
@@ -120,10 +124,7 @@ public class PveBotManager {
 
             case BUY_EMERALDS:
                 if (screen != null) {
-                    // ТЕПЕРЬ СЧИТАЕМ И БУМАГУ, И НАСТОЯЩИЕ ИЗУМРУДЫ
                     int emeralds = countEmeraldsInInventory(mc);
-                    
-                    // ЛИМИТ 1.5 СТАКА (96 штук)
                     if (emeralds >= 96) {
                         mc.player.closeContainer();
                         state = State.OPEN_CRAFT;
@@ -148,20 +149,40 @@ public class PveBotManager {
 
             case CRAFTING_ARMOR:
                 if (screen != null) {
-                    if (craftCount == 0) {
-                        mc.player.sendSystemMessage(Component.literal("§a[PVE] Крафтим броню (убедись, что сетка заполнена!)..."));
+                    if (craftStage == 0) {
+                        // Ищем изумруд в инвентаре для крафта
+                        int emeraldInvSlot = findItemInInventory(mc, Items.EMERALD);
+                        if (emeraldInvSlot == -1) {
+                            // Изумруды закончились, закрываем верстак
+                            mc.player.closeContainer();
+                            state = State.TP_504;
+                            nextActionTime = System.currentTimeMillis() + 100;
+                            break;
+                        }
+
+                        // Получаем сетку крафта для текущего предмета (0=шлем, 1=нагрудник, 2=поножи, 3=ботинки)
+                        int[] recipeSlots = getRecipeSlots(craftCount % 4);
+                        
+                        // Берем изумруды в руку
+                        clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
+                        
+                        // Раскладываем по 1 штуке в нужные ячейки
+                        for (int slot : recipeSlots) {
+                            clickSlot(slot, 1, ContainerInput.PICKUP); 
+                        }
+                        
+                        // Возвращаем остаток изумрудов обратно в инвентарь
+                        clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
+                        
+                        craftStage = 1;
+                        nextActionTime = System.currentTimeMillis() + 100; // Даем серверу прогрузить
+                    } else {
+                        // Забираем готовый предмет из слота результата (0)
+                        clickSlot(0, 0, ContainerInput.QUICK_MOVE);
+                        craftStage = 0;
+                        craftCount++;
+                        nextActionTime = System.currentTimeMillis() + 100;
                     }
-                    // Бот будет быстро кликать по слоту результата (0).
-                    // ВАЖНО: Чтобы это работало, тебе нужно использовать мод на быстрый крафт (например, JEI) 
-                    // или один раз закинуть предметы в сетку, чтобы сервер разрешил крафтить.
-                    clickSlot(0, 0, ContainerInput.QUICK_MOVE);
-                    craftCount++;
-                    if (craftCount > 40) { 
-                        craftCount = 0;
-                        mc.player.closeContainer();
-                        state = State.TP_504;
-                        nextActionTime = System.currentTimeMillis() + 50;
-                    } else nextActionTime = System.currentTimeMillis() + 50;
                 }
                 break;
 
@@ -174,7 +195,7 @@ public class PveBotManager {
 
             case WAIT_504:
                 PveBotConfig.isTeleporting = false;
-                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; // Заморозка
+                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; 
                 saveCoords(mc);
                 mc.options.keyUse.setDown(true); 
                 state = State.COMBINE_ARMOR;
@@ -183,7 +204,7 @@ public class PveBotManager {
 
             case COMBINE_ARMOR:
                 if (screen != null) {
-                    // Пока что просто закрываем наковальню, чтобы не было багов с зависанием.
+                    // Пока что просто закрываем наковальню (если нужно будет - допишем логику соединения)
                     mc.player.closeContainer();
                     state = State.TP_505;
                     nextActionTime = System.currentTimeMillis() + 100;
@@ -199,7 +220,7 @@ public class PveBotManager {
 
             case WAIT_10S_505:
                 PveBotConfig.isTeleporting = false;
-                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; // Заморозка
+                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000; 
                 saveCoords(mc);
                 state = State.SELL_LOOP;
                 nextActionTime = System.currentTimeMillis();
@@ -215,7 +236,9 @@ public class PveBotManager {
                 }
 
                 ItemStack stack = mc.player.getInventory().getItem(hotbarSlot);
-                if (stack.isEmpty()) {
+                
+                // ПРОВЕРКА: ТОЛЬКО АЛМАЗНАЯ БРОНЯ С ЗАЩИТОЙ 5
+                if (stack.isEmpty() || !isSellableArmor(stack)) {
                     hotbarSlot++;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 } else {
@@ -229,7 +252,7 @@ public class PveBotManager {
 
             case CHECK_HAND:
                 ItemStack hand = mc.player.getMainHandItem();
-                if (hand.isEmpty()) {
+                if (hand.isEmpty() || !isSellableArmor(hand)) {
                     hotbarSlot++;
                     state = State.SELL_LOOP;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
@@ -262,6 +285,40 @@ public class PveBotManager {
 
     // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
 
+    // Возвращает слоты сетки крафта для Шлема, Нагрудника, Поножей и Ботинок
+    private static int[] getRecipeSlots(int armorType) {
+        switch (armorType) {
+            case 0: return new int[]{1, 2, 3, 4, 6}; // Шлем
+            case 1: return new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}; // Нагрудник
+            case 2: return new int[]{1, 2, 3, 4, 6, 7, 9}; // Поножи
+            case 3: return new int[]{4, 6, 7, 9}; // Ботинки
+            default: return new int[]{};
+        }
+    }
+
+    // ПРОВЕРКА: Алмазная броня с Защитой 5
+    private static boolean isSellableArmor(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        
+        // 1. Проверяем, что это алмазная броня
+        boolean isDiamondArmor = stack.is(Items.DIAMOND_HELMET) || 
+                                 stack.is(Items.DIAMOND_CHESTPLATE) || 
+                                 stack.is(Items.DIAMOND_LEGGINGS) || 
+                                 stack.is(Items.DIAMOND_BOOTS);
+        if (!isDiamondArmor) return false;
+        
+        // 2. Проверяем наличие Защиты 5
+        var enchants = stack.get(DataComponents.ENCHANTMENTS);
+        if (enchants != null) {
+            for (var entry : enchants.entrySet()) {
+                if (entry.getKey().is(Enchantments.PROTECTION) && entry.getIntValue() >= 5) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static void clickSlot(int slot) {
         clickSlot(slot, 0, ContainerInput.PICKUP);
     }
@@ -278,6 +335,14 @@ public class PveBotManager {
         mc.gameMode.handleContainerInput(mc.player.containerMenu.containerId, slot, button, input, mc.player);
     }
 
+    private static int findItemInInventory(Minecraft mc, net.minecraft.world.item.Item item) {
+        for (int i = 10; i < mc.player.containerMenu.slots.size(); i++) {
+            ItemStack stack = mc.player.containerMenu.getSlot(i).getItem();
+            if (stack.is(item)) return i;
+        }
+        return -1;
+    }
+
     private static boolean isCustomEmerald(ItemStack stack) {
         if (stack.isEmpty() || stack.getItem() != Items.PAPER) return false;
         CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
@@ -292,14 +357,11 @@ public class PveBotManager {
         return -1;
     }
 
-    // ИСПРАВЛЕННЫЙ ПОДСЧЕТ: ТЕПЕРЬ СЧИТАЕТ И НАСТОЯЩИЕ, И БУМАЖНЫЕ ИЗУМРУДЫ
     private static int countEmeraldsInInventory(Minecraft mc) {
         int count = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (stack.isEmpty()) continue;
-            
-            // Если это настоящий изумруд ИЛИ наша бумажка с CMD 19
             if (stack.getItem() == Items.EMERALD || isCustomEmerald(stack)) {
                 count += stack.getCount();
             }
@@ -333,7 +395,6 @@ public class PveBotManager {
     }
 
     private static void doAntiAfk(Minecraft mc) {
-        // ЗАМОРОЗКА 3 СЕКУНДЫ ПОСЛЕ ТЕЛЕПОРТА
         if (System.currentTimeMillis() < PveBotConfig.antiAfkFreezeUntil) {
             return; 
         }
