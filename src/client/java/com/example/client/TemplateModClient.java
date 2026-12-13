@@ -13,7 +13,7 @@ public class TemplateModClient implements ClientModInitializer {
     
     @Override
     public void onInitializeClient() {
-        // Тикер
+        // Тикер (без него бот мертв)
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (PveBotManager.isRunning) {
                 PveBotManager.tick();
