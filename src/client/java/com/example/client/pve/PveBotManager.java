@@ -24,31 +24,30 @@ public class PveBotManager {
         BUY_EMERALDS,
         OPEN_CRAFT, CRAFTING_ARMOR, VERIFY_ARMOR,
         TP_504, WAIT_504, COMBINE_ARMOR,
-        TP_505, WAIT_11S_505, SELL_LOOP, AH_SELL, WAIT_FOR_BUY, RELIST_AH,
-        ECONOMY_503, WAIT_ECONOMY
+        TP_505, WAIT_11S_505, SELL_LOOP, WAIT_FOR_BUY, RELIST_AH,
+        ECONOMY_503
     }
 
     public static State state = State.IDLE;
     public static boolean isRunning = false;
     public static long nextActionTime = 0;
 
-    private static int retryCount = 0;
     private static int shopRetry = 0;
     private static int hotbarSlot = 0;
     
-    // Переменные для крафта (верстак)
+    // Крафт
     private static int craftStage = 0;
     private static int mergeStage = 0;
     private static int mergeSmall = -1;
     private static int mergeBig = -1;
     private static int verifyStage = 0;
 
-    // Переменные для наковальни
+    // Наковальня
     private static int anvilStage = 0;
     private static int anvilSlot1 = -1;
     private static int anvilSlot2 = -1;
 
-    // Переменные для переноса в хотбар и аукциона
+    // Аукцион и хотбар
     private static int hotbarTransferStage = 0;
     private static int hotbarTransferSrc = -1;
     private static int hotbarTransferDst = -1;
@@ -59,16 +58,9 @@ public class PveBotManager {
         isRunning = true;
         state = State.TP_503;
         nextActionTime = System.currentTimeMillis();
-        retryCount = 0; 
-        shopRetry = 0; 
-        hotbarSlot = 0; 
-        craftStage = 0;
-        anvilStage = 0; 
-        mergeStage = 0; 
-        verifyStage = 0; 
-        hotbarTransferStage = 0;
-        ahStage = 0; 
-        economyStage = 0;
+        shopRetry = 0; hotbarSlot = 0; craftStage = 0;
+        anvilStage = 0; mergeStage = 0; verifyStage = 0; hotbarTransferStage = 0;
+        ahStage = 0; economyStage = 0;
         
         PveBotConfig.itemBought = false;
         PveBotConfig.itemsRelisted = false;
@@ -184,12 +176,9 @@ public class PveBotManager {
             case CRAFTING_ARMOR:
                 if (screen == null) break;
 
-                // STAGE 0: Очистка сетки крафта
                 if (craftStage == 0) {
                     mergeStage = 0;
-                    mergeSmall = -1;
-                    mergeBig = -1;
-
+                    mergeSmall = -1; mergeBig = -1;
                     boolean found = false;
                     for (int i = 0; i <= 9; i++) {
                         if (!mc.player.containerMenu.getSlot(i).getItem().isEmpty()) {
@@ -198,14 +187,10 @@ public class PveBotManager {
                             break;
                         }
                     }
-                    if (found) { 
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; 
-                        break; 
-                    }
+                    if (found) { nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; break; }
                     craftStage = 1;
                 }
 
-                // STAGE 1: Распаковка изумрудных блоков (страховка)
                 if (craftStage == 1) {
                     int blockSlot = findItemInInventory(mc, Items.EMERALD_BLOCK);
                     if (blockSlot != -1) {
@@ -219,34 +204,15 @@ public class PveBotManager {
                     craftStage = 2;
                 }
 
-                // STAGE 2: Подсчет и крафт
                 if (craftStage == 2) {
-                    // Мерж стаков изумрудов
-                    if (mergeStage == 1) {
-                        clickSlot(mergeBig, 0, ContainerInput.PICKUP);
-                        mergeStage = 2;
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
-                        break;
-                    }
-                    if (mergeStage == 2) {
-                        clickSlot(mergeSmall, 0, ContainerInput.PICKUP);
-                        mergeStage = 0;
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
-                        break;
-                    }
+                    if (mergeStage == 1) { clickSlot(mergeBig, 0, ContainerInput.PICKUP); mergeStage = 2; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; break; }
+                    if (mergeStage == 2) { clickSlot(mergeSmall, 0, ContainerInput.PICKUP); mergeStage = 0; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; break; }
 
                     int[] counts = getArmorCounts(mc);
                     int missingType = -1;
-                    for (int i = 0; i < 4; i++) {
-                        if (counts[i] < 4) { missingType = i; break; }
-                    }
+                    for (int i = 0; i < 4; i++) if (counts[i] < 4) { missingType = i; break; }
 
-                    if (missingType == -1) {
-                        verifyStage = 0;
-                        state = State.VERIFY_ARMOR;
-                        nextActionTime = System.currentTimeMillis() + 500;
-                        break;
-                    }
+                    if (missingType == -1) { verifyStage = 0; state = State.VERIFY_ARMOR; nextActionTime = System.currentTimeMillis() + 500; break; }
 
                     int[] recipeSlots = getRecipeSlots(missingType);
                     int needed = recipeSlots.length;
@@ -255,33 +221,23 @@ public class PveBotManager {
                     if (emeraldInvSlot == -1) {
                         int[] pair = findTwoEmeraldStacks(mc);
                         if (pair != null && totalEmeralds(mc) <= 64) {
-                            mergeSmall = pair[0]; 
-                            mergeBig = pair[1];
-                            clickSlot(mergeSmall, 0, ContainerInput.PICKUP); 
-                            mergeStage = 1;
+                            mergeSmall = pair[0]; mergeBig = pair[1];
+                            clickSlot(mergeSmall, 0, ContainerInput.PICKUP); mergeStage = 1;
                             nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                             break;
                         }
-                        mc.player.closeContainer(); 
-                        state = State.TP_504; 
-                        nextActionTime = System.currentTimeMillis() + 100; 
-                        break;
+                        mc.player.closeContainer(); state = State.TP_504; nextActionTime = System.currentTimeMillis() + 100; break;
                     }
 
                     clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
-                    for (int slot : recipeSlots) {
-                        clickSlot(slot, 1, ContainerInput.PICKUP);
-                    }
+                    for (int slot : recipeSlots) clickSlot(slot, 1, ContainerInput.PICKUP);
                     clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
-                    craftStage = 3; 
-                    nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                    craftStage = 3; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 }
 
-                // STAGE 3: Забрать результат
                 if (craftStage == 3) {
                     clickSlot(0, 0, ContainerInput.QUICK_MOVE);
-                    craftStage = 0; 
-                    nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                    craftStage = 0; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 }
                 break;
 
@@ -291,36 +247,20 @@ public class PveBotManager {
                 int vMissing = -1;
                 for (int i = 0; i < 4; i++) if (vc[i] < 4) { vMissing = i; break; }
 
-                if (vMissing == -1) { 
-                    mc.player.closeContainer(); 
-                    state = State.TP_504; 
-                    nextActionTime = System.currentTimeMillis() + 100; 
-                    break; 
-                }
-                if (totalEmeralds(mc) > 0) { 
-                    craftStage = 0; 
-                    state = State.CRAFTING_ARMOR; 
-                    nextActionTime = System.currentTimeMillis() + 200; 
-                } else { 
-                    mc.player.closeContainer(); 
-                    state = State.TP_504; 
-                    nextActionTime = System.currentTimeMillis() + 100; 
-                }
+                if (vMissing == -1) { mc.player.closeContainer(); state = State.TP_504; nextActionTime = System.currentTimeMillis() + 100; break; }
+                if (totalEmeralds(mc) > 0) { craftStage = 0; state = State.CRAFTING_ARMOR; nextActionTime = System.currentTimeMillis() + 200; }
+                else { mc.player.closeContainer(); state = State.TP_504; nextActionTime = System.currentTimeMillis() + 100; }
                 break;
 
             case TP_504:
                 mc.player.connection.sendCommand("an" + PveBotConfig.anvilAnarchy);
-                PveBotConfig.isTeleporting = true; 
-                state = State.WAIT_504;
-                nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay;
+                PveBotConfig.isTeleporting = true; state = State.WAIT_504;
+                nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay; 
                 break;
 
             case WAIT_504:
-                PveBotConfig.isTeleporting = false; 
-                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
-                saveCoords(mc); 
-                mc.options.keyUse.setDown(true); 
-                state = State.COMBINE_ARMOR;
+                PveBotConfig.isTeleporting = false; PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
+                saveCoords(mc); mc.options.keyUse.setDown(true); state = State.COMBINE_ARMOR;
                 nextActionTime = System.currentTimeMillis() + 500;
                 break;
 
@@ -332,30 +272,14 @@ public class PveBotManager {
                         if (!mc.player.containerMenu.getSlot(2).getItem().isEmpty()) { clickSlot(2, 0, ContainerInput.QUICK_MOVE); nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; break; }
                         
                         int[] pair = findAnvilPair(mc);
-                        if (pair == null) { 
-                            mc.player.closeContainer(); 
-                            state = State.TP_505; 
-                            nextActionTime = System.currentTimeMillis() + 100; 
-                        } else { 
-                            anvilSlot1 = pair[0]; 
-                            anvilSlot2 = pair[1]; 
-                            anvilStage = 1; 
-                            nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; 
-                        }
+                        if (pair == null) { mc.player.closeContainer(); state = State.TP_505; nextActionTime = System.currentTimeMillis() + 100; } 
+                        else { anvilSlot1 = pair[0]; anvilSlot2 = pair[1]; anvilStage = 1; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; }
                     } else if (anvilStage == 1) {
-                        clickSlot(anvilSlot1, 0, ContainerInput.PICKUP); 
-                        clickSlot(0, 0, ContainerInput.PICKUP); 
-                        anvilStage = 2; 
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                        clickSlot(anvilSlot1, 0, ContainerInput.PICKUP); clickSlot(0, 0, ContainerInput.PICKUP); anvilStage = 2; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                     } else if (anvilStage == 2) {
-                        clickSlot(anvilSlot2, 0, ContainerInput.PICKUP); 
-                        clickSlot(1, 0, ContainerInput.PICKUP); 
-                        anvilStage = 3; 
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                        clickSlot(anvilSlot2, 0, ContainerInput.PICKUP); clickSlot(1, 0, ContainerInput.PICKUP); anvilStage = 3; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                     } else if (anvilStage == 3) {
-                        clickSlot(2, 0, ContainerInput.QUICK_MOVE); 
-                        anvilStage = 0; 
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                        clickSlot(2, 0, ContainerInput.QUICK_MOVE); anvilStage = 0; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                     }
                 }
                 break;
@@ -363,45 +287,26 @@ public class PveBotManager {
             case TP_505:
                 PveBotConfig.lastTeleportTo505 = System.currentTimeMillis();
                 mc.player.connection.sendCommand("an" + PveBotConfig.sellAnarchy);
-                PveBotConfig.isTeleporting = true; 
-                state = State.WAIT_11S_505;
-                hotbarTransferStage = 0; 
-                nextActionTime = System.currentTimeMillis();
+                PveBotConfig.isTeleporting = true; state = State.WAIT_11S_505;
+                hotbarTransferStage = 0; nextActionTime = System.currentTimeMillis();
                 break;
 
             case WAIT_11S_505:
-                PveBotConfig.isTeleporting = false; 
-                PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
+                PveBotConfig.isTeleporting = false; PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
                 
                 if (System.currentTimeMillis() - PveBotConfig.lastTeleportTo505 >= 11000) {
-                    state = State.SELL_LOOP; 
-                    hotbarSlot = 0; 
-                    nextActionTime = System.currentTimeMillis(); 
-                    break;
+                    state = State.SELL_LOOP; hotbarSlot = 0; nextActionTime = System.currentTimeMillis(); break;
                 }
 
                 doAntiAfk(mc);
-                if (screen != null) { 
-                    mc.player.closeContainer(); 
-                    nextActionTime = System.currentTimeMillis() + 100; 
-                    break; 
-                }
+                if (screen != null) { mc.player.closeContainer(); nextActionTime = System.currentTimeMillis() + 100; break; }
 
                 if (hotbarTransferStage == 0) {
                     int[] move = findItemToMoveToHotbar(mc);
-                    if (move != null) { 
-                        hotbarTransferSrc = move[0]; 
-                        hotbarTransferDst = move[1]; 
-                        clickSlot(hotbarTransferSrc, 0, ContainerInput.PICKUP); 
-                        hotbarTransferStage = 1; 
-                        nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; 
-                    } else {
-                        nextActionTime = System.currentTimeMillis() + 100;
-                    }
+                    if (move != null) { hotbarTransferSrc = move[0]; hotbarTransferDst = move[1]; clickSlot(hotbarTransferSrc, 0, ContainerInput.PICKUP); hotbarTransferStage = 1; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay; }
+                    else nextActionTime = System.currentTimeMillis() + 100;
                 } else if (hotbarTransferStage == 1) {
-                    clickSlot(hotbarTransferDst, 0, ContainerInput.PICKUP); 
-                    hotbarTransferStage = 0; 
-                    nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                    clickSlot(hotbarTransferDst, 0, ContainerInput.PICKUP); hotbarTransferStage = 0; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 }
                 break;
 
@@ -409,7 +314,7 @@ public class PveBotManager {
                 doAntiAfk(mc);
                 if (hotbarSlot > 8) {
                     hotbarSlot = 0;
-                    state = State.ECONOMY_503; // Все продано, идем вкладывать
+                    state = State.ECONOMY_503;
                     economyStage = 0;
                     nextActionTime = System.currentTimeMillis();
                     break;
@@ -417,8 +322,7 @@ public class PveBotManager {
 
                 ItemStack stack = mc.player.getInventory().getItem(hotbarSlot);
                 if (stack.isEmpty() || !isSellableArmor(stack)) {
-                    hotbarSlot++; 
-                    nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
+                    hotbarSlot++; nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
                 } else {
                     ((InventoryAccessor) mc.player.getInventory()).setSelectedSlot(hotbarSlot);
                     mc.player.connection.sendCommand("ah sell " + PveBotConfig.sellPrice);
@@ -431,7 +335,6 @@ public class PveBotManager {
 
             case WAIT_FOR_BUY:
                 doAntiAfk(mc);
-                // Если купили — радуемся, берем следующий слот
                 if (PveBotConfig.itemBought) {
                     PveBotConfig.itemBought = false;
                     hotbarSlot++;
@@ -440,46 +343,52 @@ public class PveBotManager {
                     break;
                 }
                 
-                // Если не купили за 60 секунд — перевыставляем
                 if (System.currentTimeMillis() - PveBotConfig.ahSellStartTime > 60000) {
                     state = State.RELIST_AH; 
                     ahStage = 0;
                     PveBotConfig.itemsRelisted = false;
                     mc.player.connection.sendCommand("ah");
-                    nextActionTime = System.currentTimeMillis() + 300; // Ждем гуи
+                    nextActionTime = System.currentTimeMillis() + 300;
                 } else {
-                    nextActionTime = System.currentTimeMillis() + 500; // просто ждем
+                    nextActionTime = System.currentTimeMillis() + 500;
                 }
                 break;
 
             case RELIST_AH:
                 if (ahStage == 0) {
                     if (screen == null) {
-                        // Если экран не открылся, пробуем еще раз
                         mc.player.connection.sendCommand("ah");
                         nextActionTime = System.currentTimeMillis() + 300;
                         break;
                     }
-                    // Кликаем Хранилище (47 слот)
-                    clickSlot(47);
-                    ahStage = 1;
-                    nextActionTime = System.currentTimeMillis() + 200;
+                    // 1. Ищем "Хранилище" в первом сундуке
+                    int storageSlot = findSlotByName(mc, "Хранилище");
+                    if (storageSlot != -1) {
+                        clickSlot(storageSlot);
+                        ahStage = 1;
+                        nextActionTime = System.currentTimeMillis() + 300; // Ждем открытия 2-го сундука
+                    } else {
+                        // Если не нашли по имени, пробуем слот 49 (часто там)
+                        clickSlot(49);
+                        ahStage = 1;
+                        nextActionTime = System.currentTimeMillis() + 300;
+                    }
                 } else if (ahStage == 1) {
-                    // Кликаем Перевыставить (53 слот)
-                    clickSlot(53);
+                    // 2. Кликаем "Перевыставить" (слот 52 во втором сундуке)
+                    clickSlot(52);
                     ahStage = 2;
                     nextActionTime = System.currentTimeMillis() + 200;
                 } else if (ahStage == 2) {
-                    // Закрываем экран
+                    // 3. Закрываем экран
                     mc.player.closeContainer();
                     ahStage = 3;
                     PveBotConfig.relistingStartTime = System.currentTimeMillis();
                     nextActionTime = System.currentTimeMillis() + 200;
                 } else if (ahStage == 3) {
-                    // Ждем желтое сообщение "Предметы успешно перевыставлены!"
+                    // Ждем желтое сообщение
                     if (PveBotConfig.itemsRelisted || System.currentTimeMillis() - PveBotConfig.relistingStartTime > 5000) {
                         PveBotConfig.itemsRelisted = false;
-                        state = State.SELL_LOOP; // Начинаем продавать заново
+                        state = State.SELL_LOOP; 
                         nextActionTime = System.currentTimeMillis() + 500;
                     } else {
                         nextActionTime = System.currentTimeMillis() + 200;
@@ -512,7 +421,18 @@ public class PveBotManager {
         }
     }
 
-    // ==== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ (ПОЛНЫЕ) ====
+    // ==== ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ====
+
+    private static int findSlotByName(Minecraft mc, String name) {
+        for (int i = 0; i < mc.player.containerMenu.slots.size(); i++) {
+            ItemStack stack = mc.player.containerMenu.getSlot(i).getItem();
+            if (!stack.isEmpty() && stack.has(DataComponents.CUSTOM_NAME)) {
+                String itemName = stack.get(DataComponents.CUSTOM_NAME).getString();
+                if (itemName.contains(name)) return i;
+            }
+        }
+        return -1;
+    }
 
     private static boolean isDiamondArmor(ItemStack stack) {
         return stack.is(Items.DIAMOND_HELMET) || stack.is(Items.DIAMOND_CHESTPLATE)
