@@ -22,6 +22,9 @@ public class PveBotConfig {
     public static long lastTeleportTo505 = 0;
     
     // --- ДЛЯ АУКЦИОНА ---
-    public static boolean itemsRelisted = false;   // Ставится в true при "Предметы успешно перевыставлены"
+    public static boolean itemsRelisted = false;
     public static long relistingStartTime = 0;
+
+    // --- ДЛЯ АНТИ-КИКА ---
+    public static int currentTargetAnarchy = 0; 
 }
