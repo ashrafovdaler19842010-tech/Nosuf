@@ -16,11 +16,11 @@ public class TemplateModClient implements ClientModInitializer {
     
     @Override
     public void onInitializeClient() {
-        // 1. ПЕРЕХВАТЧИК КОМАНД (Работает и для чата, и для команд с /)
+        // 1. ПЕРЕХВАТЧИК КОМАНД (чтобы не улетали в чат)
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !handleCommand(message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> !handleCommand(command));
 
-        // 2. СЛУШАТЕЛЬ ЖЕЛТЫХ СООБЩЕНИЙ
+        // 2. СЛУШАТЕЛЬ ЧАТА ДЛЯ АУКЦИОНА
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             String text = message.getString();
             if (text.contains("У вас купили") || text.contains("У Вас купили")) {
@@ -31,7 +31,7 @@ public class TemplateModClient implements ClientModInitializer {
             }
         });
 
-        // 3. БИНД "C" ДЛЯ ДАМПА GUI
+        // 3. БИНД "C" ДЛЯ ДАМПА
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             ScreenKeyboardEvents.allowKeyPress(screen).register((scr, event) -> {
                 if (event.key() == InputConstants.KEY_C) {
@@ -45,7 +45,7 @@ public class TemplateModClient implements ClientModInitializer {
 
     private static boolean handleCommand(String msg) {
         msg = msg.trim();
-        if (msg.startsWith("/")) msg = msg.substring(1); // Убираем слэш, если есть
+        if (msg.startsWith("/")) msg = msg.substring(1); // Убираем слэш
         
         Minecraft mc = Minecraft.getInstance();
         
