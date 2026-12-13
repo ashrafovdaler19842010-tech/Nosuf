@@ -13,16 +13,16 @@ public class ChatCommandHandler {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return true;
 
-            // Настройка цены продажи (например: "sell 100000")
+            // Настройка цены продажи
             if (msg.toLowerCase().startsWith("sell ")) {
                 try {
                     String priceStr = msg.substring(5).trim();
                     PveBotConfig.sellPrice = Integer.parseInt(priceStr);
                     mc.player.sendSystemMessage(Component.literal("§a[PVE] Цена продажи установлена: " + PveBotConfig.sellPrice));
                 } catch (NumberFormatException e) {
-                    mc.player.sendSystemMessage(Component.literal("§c[PVE] Ошибка: введите корректное число. Пример: sell 100000"));
+                    mc.player.sendSystemMessage(Component.literal("§c[PVE] Ошибка: введите корректное число."));
                 }
-                return false; // Отменяем отправку в общий чат
+                return false;
             }
 
             // Управление ботом
@@ -33,11 +33,10 @@ public class ChatCommandHandler {
             }
             if (msg.equalsIgnoreCase("bot stop")) {
                 PveBotManager.stop();
-                // Сообщение об остановке уже есть внутри PveBotManager.stop(), но можно оставить и здесь
                 return false;
             }
 
-            return true; // Все остальные сообщения уходят на сервер
+            return true;
         });
     }
 }
