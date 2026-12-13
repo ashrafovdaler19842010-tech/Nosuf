@@ -22,8 +22,6 @@ public class PveBotConfig {
     public static long lastTeleportTo505 = 0;
     
     // --- ДЛЯ АУКЦИОНА ---
-    public static boolean itemBought = false;      // Ставится в true, когда видим "У вас купили"
-    public static boolean itemsRelisted = false;   // Ставится в true, когда видим "Предметы успешно перевыставлены"
-    public static long ahSellStartTime = 0;        // Время, когда выставили предмет
-    public static long relistingStartTime = 0;     // Время, когда нажали перевыставить
+    public static boolean itemsRelisted = false;   // Ставится в true при "Предметы успешно перевыставлены"
+    public static long relistingStartTime = 0;
 }
