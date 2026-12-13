@@ -11,7 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 // ИСПРАВЛЕНО: Identifier теперь в net.minecraft.resources
-import net.minecraft.resources.Identifier; 
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 public class TemplateModClient implements ClientModInitializer {
@@ -21,9 +21,9 @@ public class TemplateModClient implements ClientModInitializer {
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // Создаем категорию для бинда. Используем Identifier.of вместо fromNamespaceAndPath.
+        // ИСПРАВЛЕНО: используем Identifier.fromNamespaceAndPath
         KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-                Identifier.of("nosuf", "main")
+                Identifier.fromNamespaceAndPath("nosuf", "main")
         );
 
         // Регистрация бинда на клавишу C
@@ -60,7 +60,7 @@ public class TemplateModClient implements ClientModInitializer {
                 String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
                 String displayName = stack.getHoverName().getString();
                 int count = stack.getCount();
-                String nbt = stack.getComponents().toString(); // Здесь будет CustomModelData
+                String nbt = stack.getComponents().toString();
 
                 sb.append("Слот ").append(i).append(": ").append(itemId)
                   .append(" | Имя: ").append(displayName)
