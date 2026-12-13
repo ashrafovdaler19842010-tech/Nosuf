@@ -7,10 +7,10 @@ public class PveBotConfig {
     
     public static int sellPrice = 100000;
     
-    // УЛЬТРА-БЫСТРЫЕ ЗАДЕРЖКИ
-    public static int clickDelay = 50;   
-    public static int actionDelay = 50; 
-    public static int warpDelay = 1000;  // 1 секунда после телепорта
+    // Скорость чуть снижена для стабильности (150 мс)
+    public static int clickDelay = 150;   
+    public static int actionDelay = 150; 
+    public static int warpDelay = 1500;  
     
     public static double lastX = 0, lastY = 0, lastZ = 0;
     public static long hubTimer = 0;
@@ -18,7 +18,5 @@ public class PveBotConfig {
     public static long lastAntiAfkAction = 0;
     public static boolean isAntiAfkMoving = false;
     public static boolean isTeleporting = false; 
-    
-    // Заморозка античита
     public static long antiAfkFreezeUntil = 0;
 }
