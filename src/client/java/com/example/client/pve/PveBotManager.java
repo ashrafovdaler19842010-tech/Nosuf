@@ -8,7 +8,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
@@ -34,7 +33,7 @@ public class PveBotManager {
     private static int shopRetry = 0;
     private static int hotbarSlot = 0;
     private static int craftCount = 0;
-    private static int craftStage = 0; // 0: раскладка, 1: крафт
+    private static int craftStage = 0; 
 
     public static void start() {
         isRunning = true;
@@ -150,34 +149,27 @@ public class PveBotManager {
             case CRAFTING_ARMOR:
                 if (screen != null) {
                     if (craftStage == 0) {
-                        // Ищем изумруд в инвентаре для крафта
                         int emeraldInvSlot = findItemInInventory(mc, Items.EMERALD);
                         if (emeraldInvSlot == -1) {
-                            // Изумруды закончились, закрываем верстак
                             mc.player.closeContainer();
                             state = State.TP_504;
                             nextActionTime = System.currentTimeMillis() + 100;
                             break;
                         }
 
-                        // Получаем сетку крафта для текущего предмета (0=шлем, 1=нагрудник, 2=поножи, 3=ботинки)
                         int[] recipeSlots = getRecipeSlots(craftCount % 4);
                         
-                        // Берем изумруды в руку
                         clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
                         
-                        // Раскладываем по 1 штуке в нужные ячейки
                         for (int slot : recipeSlots) {
                             clickSlot(slot, 1, ContainerInput.PICKUP); 
                         }
                         
-                        // Возвращаем остаток изумрудов обратно в инвентарь
                         clickSlot(emeraldInvSlot, 0, ContainerInput.PICKUP);
                         
                         craftStage = 1;
-                        nextActionTime = System.currentTimeMillis() + 100; // Даем серверу прогрузить
+                        nextActionTime = System.currentTimeMillis() + 100; 
                     } else {
-                        // Забираем готовый предмет из слота результата (0)
                         clickSlot(0, 0, ContainerInput.QUICK_MOVE);
                         craftStage = 0;
                         craftCount++;
@@ -204,7 +196,6 @@ public class PveBotManager {
 
             case COMBINE_ARMOR:
                 if (screen != null) {
-                    // Пока что просто закрываем наковальню (если нужно будет - допишем логику соединения)
                     mc.player.closeContainer();
                     state = State.TP_505;
                     nextActionTime = System.currentTimeMillis() + 100;
@@ -237,7 +228,6 @@ public class PveBotManager {
 
                 ItemStack stack = mc.player.getInventory().getItem(hotbarSlot);
                 
-                // ПРОВЕРКА: ТОЛЬКО АЛМАЗНАЯ БРОНЯ С ЗАЩИТОЙ 5
                 if (stack.isEmpty() || !isSellableArmor(stack)) {
                     hotbarSlot++;
                     nextActionTime = System.currentTimeMillis() + PveBotConfig.actionDelay;
@@ -285,29 +275,25 @@ public class PveBotManager {
 
     // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
 
-    // Возвращает слоты сетки крафта для Шлема, Нагрудника, Поножей и Ботинок
     private static int[] getRecipeSlots(int armorType) {
         switch (armorType) {
-            case 0: return new int[]{1, 2, 3, 4, 6}; // Шлем
-            case 1: return new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}; // Нагрудник
-            case 2: return new int[]{1, 2, 3, 4, 6, 7, 9}; // Поножи
-            case 3: return new int[]{4, 6, 7, 9}; // Ботинки
+            case 0: return new int[]{1, 2, 3, 4, 6}; 
+            case 1: return new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}; 
+            case 2: return new int[]{1, 2, 3, 4, 6, 7, 9}; 
+            case 3: return new int[]{4, 6, 7, 9}; 
             default: return new int[]{};
         }
     }
 
-    // ПРОВЕРКА: Алмазная броня с Защитой 5
     private static boolean isSellableArmor(ItemStack stack) {
         if (stack.isEmpty()) return false;
         
-        // 1. Проверяем, что это алмазная броня
         boolean isDiamondArmor = stack.is(Items.DIAMOND_HELMET) || 
                                  stack.is(Items.DIAMOND_CHESTPLATE) || 
                                  stack.is(Items.DIAMOND_LEGGINGS) || 
                                  stack.is(Items.DIAMOND_BOOTS);
         if (!isDiamondArmor) return false;
         
-        // 2. Проверяем наличие Защиты 5
         var enchants = stack.get(DataComponents.ENCHANTMENTS);
         if (enchants != null) {
             for (var entry : enchants.entrySet()) {
