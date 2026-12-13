@@ -5,13 +5,14 @@ import com.example.client.util.ChatCommandHandler;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-// ВАЖНО: В 26.3 KeyBindingHelper переименован в KeyMappingHelper
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper; 
+// В 26.3 используется пакет keymapping (а не keybinding)
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+// ResourceLocation переименован в Identifier
+import net.minecraft.util.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 public class TemplateModClient implements ClientModInitializer {
@@ -21,17 +22,17 @@ public class TemplateModClient implements ClientModInitializer {
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // Создаем категорию для нашего бинда
+        // Создаем категорию для бинда. Используем Identifier вместо ResourceLocation.
         KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-                ResourceLocation.fromNamespaceAndPath("nosuf", "main")
+                Identifier.fromNamespaceAndPath("nosuf", "main")
         );
 
-        // Регистрация бинда на клавишу C (с учетом изменений 26.3)
+        // Регистрация бинда на клавишу C (актуальные классы для 26.3)
         dumpSlotsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.nosuf.dump_slots",          // Имя бинда
-                InputConstants.Type.KEYBOARD,    // БЫЛО: KEYSYM -> СТАЛО: KEYBOARD
-                InputConstants.KEY_C,            // БЫЛО: GLFW.GLFW_KEY_C -> СТАЛО: InputConstants.KEY_C
-                CATEGORY                         // Категория
+                "key.nosuf.dump_slots",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_C,
+                CATEGORY
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
