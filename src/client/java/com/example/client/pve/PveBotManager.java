@@ -2,6 +2,7 @@ package com.example.client.pve;
 
 import com.example.client.config.PveBotConfig;
 import com.example.client.mixin.InventoryAccessor;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -25,8 +26,8 @@ public class PveBotManager {
         BUY_EMERALDS, BUY_CONFIRM,
         OPEN_CRAFT, CRAFTING_ARMOR, VERIFY_ARMOR,
         TP_504, WAIT_504, COMBINE_ARMOR,
-        TP_505, WAIT_11S_505,
-        SELL_LOOP, CHECK_ITEM_SOLD, RELIST_AH, ECONOMY_503
+        TP_505, WAIT_11S_505, TRANSFER_HOTBAR,
+        SELL_LOOP, CHECK_ITEM_SOLD, RELIST_AH
     }
 
     private static final int TARGET_EMERALDS = 192;  // 3 стака = 192
@@ -40,7 +41,6 @@ public class PveBotManager {
     private static int hotbarSlot = 0;
     private static int craftStage = 0;
     private static int sellAttempt = 0;
-    private static int economyStage = 0;
     private static boolean slotSelected = false;
 
     // Наковальня
@@ -81,7 +81,6 @@ public class PveBotManager {
         hotbarTransferDst = -1;
         ahStage = 0;
         sellAttempt = 0;
-        economyStage = 0;
         slotSelected = false;
 
         PveBotConfig.itemsRelisted = false;
@@ -173,7 +172,7 @@ public class PveBotManager {
                 }
                 break;
 
-            // === НОВОЕ: Покупка через ПКМ + подтверждение ===
+            // === БЫСТРАЯ ПОКУПКА (50 мс) ===
             case BUY_EMERALDS:
                 if (screen == null) {
                     mc.player.connection.sendCommand("shop");
@@ -189,25 +188,23 @@ public class PveBotManager {
                 }
                 int slot = findEmeraldSlot(mc);
                 if (slot != -1) {
-                    // ПКМ по изумруду — открываем меню подтверждения
-                    clickSlot(slot, 1, ContainerInput.PICKUP);
+                    clickSlot(slot, 1, ContainerInput.PICKUP); // ПКМ по изумруду
                     state = State.BUY_CONFIRM;
-                    nextActionTime = System.currentTimeMillis() + 800;
+                    nextActionTime = System.currentTimeMillis() + 50; // 50мс
                 } else {
                     clickSlot(20);
-                    nextActionTime = System.currentTimeMillis() + 500;
+                    nextActionTime = System.currentTimeMillis() + 50;
                 }
                 break;
 
             case BUY_CONFIRM:
                 if (screen != null) {
-                    // ЛКМ по первому слоту (подтверждение)
-                    clickSlot(0, 0, ContainerInput.PICKUP);
+                    clickSlot(0, 0, ContainerInput.PICKUP); // ЛКМ по слоту 0
                     state = State.BUY_EMERALDS;
-                    nextActionTime = System.currentTimeMillis() + 800;
+                    nextActionTime = System.currentTimeMillis() + 50; // 50мс
                 } else {
                     state = State.BUY_EMERALDS;
-                    nextActionTime = System.currentTimeMillis() + 100;
+                    nextActionTime = System.currentTimeMillis() + 50;
                 }
                 break;
 
@@ -341,66 +338,65 @@ public class PveBotManager {
 
             case WAIT_11S_505:
                 PveBotConfig.isTeleporting = false;
-
+                
                 if (System.currentTimeMillis() - PveBotConfig.lastTeleportTo505 >= 11000) {
                     if (screen != null) mc.player.closeContainer();
-                    state = State.SELL_LOOP;
-                    hotbarSlot = 0;
-                    slotSelected = false;
+                    state = State.TRANSFER_HOTBAR;
+                    hotbarTransferStage = 0;
                     nextActionTime = System.currentTimeMillis();
-                    break;
+                } else {
+                    doAntiAfk(mc);
+                    nextActionTime = System.currentTimeMillis() + 100;
                 }
+                break;
 
+            // === ПЕРЕНОС В ХОТБАР (открытие через KeyMapping.click) ===
+            case TRANSFER_HOTBAR:
                 if (screen != null && !(screen instanceof InventoryScreen)) {
                     mc.player.closeContainer();
                     nextActionTime = System.currentTimeMillis() + 200;
                     break;
                 }
-
+                
                 if (hotbarTransferStage == 0) {
-                    if (System.currentTimeMillis() > PveBotConfig.antiAfkFreezeUntil) {
-                        if (screen == null) {
-                            mc.options.keyInventory.setDown(true); // Держим 1 тик
-                        }
-                        hotbarTransferStage = 1;
-                        nextActionTime = System.currentTimeMillis() + 100;
-                    } else {
-                        nextActionTime = System.currentTimeMillis() + 100;
-                    }
-                } else if (hotbarTransferStage == 1) {
-                    mc.options.keyInventory.setDown(false); // Отпускаем
-                    hotbarTransferStage = 2;
-                    nextActionTime = System.currentTimeMillis() + 500;
-                } else if (hotbarTransferStage == 2) {
+                    // Если экран уже открыт, пропускаем нажатие
                     if (screen instanceof InventoryScreen) {
-                        hotbarTransferStage = 3;
+                        hotbarTransferStage = 2;
                         nextActionTime = System.currentTimeMillis() + 200;
                     } else {
-                        hotbarTransferStage = 0;
-                        nextActionTime = System.currentTimeMillis() + 500;
+                        KeyMapping.click(mc.options.keyInventory.getKey()); // Эмуляция нажатия E
+                        hotbarTransferStage = 1;
+                        nextActionTime = System.currentTimeMillis() + 300; // Ждем открытия
                     }
-                } else if (hotbarTransferStage == 3) {
+                } else if (hotbarTransferStage == 1) {
+                    if (screen instanceof InventoryScreen) {
+                        hotbarTransferStage = 2;
+                        nextActionTime = System.currentTimeMillis() + 200;
+                    } else {
+                        KeyMapping.click(mc.options.keyInventory.getKey()); // Пробуем снова
+                        nextActionTime = System.currentTimeMillis() + 300;
+                    }
+                } else if (hotbarTransferStage == 2) {
                     int[] move = findItemToMoveToHotbar(mc);
                     if (move != null) {
                         hotbarTransferSrc = move[0];
                         hotbarTransferDst = move[1];
                         clickSlot(hotbarTransferSrc, 0, ContainerInput.PICKUP);
-                        hotbarTransferStage = 4;
+                        hotbarTransferStage = 3;
                         nextActionTime = System.currentTimeMillis() + 250;
                     } else {
-                        hotbarTransferStage = 5;
+                        hotbarTransferStage = 4;
                         nextActionTime = System.currentTimeMillis() + 200;
                     }
-                } else if (hotbarTransferStage == 4) {
+                } else if (hotbarTransferStage == 3) {
                     clickSlot(hotbarTransferDst, 0, ContainerInput.PICKUP);
-                    hotbarTransferStage = 3;
+                    hotbarTransferStage = 2;
                     nextActionTime = System.currentTimeMillis() + 250;
-                } else if (hotbarTransferStage == 5) {
+                } else if (hotbarTransferStage == 4) {
                     mc.player.closeContainer();
-                    hotbarTransferStage = 6;
+                    state = State.SELL_LOOP;
+                    slotSelected = false;
                     nextActionTime = System.currentTimeMillis() + 500;
-                } else if (hotbarTransferStage == 6) {
-                    nextActionTime = System.currentTimeMillis() + 100;
                 }
                 break;
 
@@ -417,10 +413,19 @@ public class PveBotManager {
                         }
                     }
 
+                    // Если хотбар пуст, проверяем основной инвентарь
                     if (targetSlot == -1) {
-                        state = State.ECONOMY_503;
-                        economyStage = 0;
-                        nextActionTime = System.currentTimeMillis();
+                        int[] move = findItemToMoveToHotbar(mc);
+                        if (move != null) {
+                            // В инвентаре есть еще броня, летим перекладывать
+                            state = State.TRANSFER_HOTBAR;
+                            hotbarTransferStage = 0;
+                            nextActionTime = System.currentTimeMillis();
+                        } else {
+                            // Все продано, начинаем новый цикл
+                            state = State.TP_503;
+                            nextActionTime = System.currentTimeMillis();
+                        }
                         break;
                     }
 
@@ -503,31 +508,6 @@ public class PveBotManager {
                     }
                 }
                 break;
-
-            case ECONOMY_503:
-                doAntiAfk(mc);
-                if (economyStage == 0) {
-                    PveBotConfig.currentTargetAnarchy = PveBotConfig.craftAnarchy;
-                    mc.player.connection.sendCommand("an" + PveBotConfig.craftAnarchy);
-                    PveBotConfig.isTeleporting = true;
-                    economyStage = 1;
-                    nextActionTime = System.currentTimeMillis() + PveBotConfig.warpDelay;
-                } else if (economyStage == 1) {
-                    PveBotConfig.isTeleporting = false;
-                    PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
-                    saveCoords(mc);
-                    mc.player.connection.sendCommand("clan invest 1200000");
-                    economyStage = 2;
-                    nextActionTime = System.currentTimeMillis() + 1000;
-                } else if (economyStage == 2) {
-                    mc.player.connection.sendCommand("clan withdraw 480000");
-                    economyStage = 3;
-                    nextActionTime = System.currentTimeMillis() + 1000;
-                } else if (economyStage == 3) {
-                    state = State.WAIT_503;
-                    nextActionTime = System.currentTimeMillis();
-                }
-                break;
         }
     }
 
@@ -547,7 +527,7 @@ public class PveBotManager {
 
                     saveCoords(mc);
 
-                    if (state == State.SELL_LOOP || state == State.WAIT_11S_505 || state == State.CHECK_ITEM_SOLD || state == State.RELIST_AH) {
+                    if (state == State.SELL_LOOP || state == State.WAIT_11S_505 || state == State.CHECK_ITEM_SOLD || state == State.RELIST_AH || state == State.TRANSFER_HOTBAR) {
                         state = State.WAIT_11S_505;
                         PveBotConfig.lastTeleportTo505 = now;
                         hotbarTransferStage = 0;
