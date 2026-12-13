@@ -5,13 +5,14 @@ import com.example.client.util.ChatCommandHandler;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+// ВАЖНО: В 26.3 KeyBindingHelper переименован в KeyMappingHelper
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper; 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 public class TemplateModClient implements ClientModInitializer {
     private static KeyMapping dumpSlotsKey;
@@ -20,12 +21,17 @@ public class TemplateModClient implements ClientModInitializer {
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // Регистрация бинда на клавишу C
-        dumpSlotsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key.nosuf.dump_slots", // Название в настройках управления
-            InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_C,        // Клавиша по умолчанию (C)
-            "category.nosuf"        // Категория в настройках
+        // Создаем категорию для нашего бинда
+        KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+                ResourceLocation.fromNamespaceAndPath("nosuf", "main")
+        );
+
+        // Регистрация бинда на клавишу C (с учетом изменений 26.3)
+        dumpSlotsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.nosuf.dump_slots",          // Имя бинда
+                InputConstants.Type.KEYBOARD,    // БЫЛО: KEYSYM -> СТАЛО: KEYBOARD
+                InputConstants.KEY_C,            // БЫЛО: GLFW.GLFW_KEY_C -> СТАЛО: InputConstants.KEY_C
+                CATEGORY                         // Категория
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
