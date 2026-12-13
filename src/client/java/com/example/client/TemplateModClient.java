@@ -5,14 +5,13 @@ import com.example.client.util.ChatCommandHandler;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-// В 26.3 используется пакет keymapping (а не keybinding)
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-// ResourceLocation переименован в Identifier
-import net.minecraft.util.Identifier;
+// ИСПРАВЛЕНО: Identifier теперь в net.minecraft.resources
+import net.minecraft.resources.Identifier; 
 import net.minecraft.world.item.ItemStack;
 
 public class TemplateModClient implements ClientModInitializer {
@@ -22,12 +21,12 @@ public class TemplateModClient implements ClientModInitializer {
     public void onInitializeClient() {
         ChatCommandHandler.init();
 
-        // Создаем категорию для бинда. Используем Identifier вместо ResourceLocation.
+        // Создаем категорию для бинда. Используем Identifier.of вместо fromNamespaceAndPath.
         KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath("nosuf", "main")
+                Identifier.of("nosuf", "main")
         );
 
-        // Регистрация бинда на клавишу C (актуальные классы для 26.3)
+        // Регистрация бинда на клавишу C
         dumpSlotsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.nosuf.dump_slots",
                 InputConstants.Type.KEYBOARD,
