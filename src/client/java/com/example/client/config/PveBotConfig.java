@@ -8,7 +8,9 @@ public class PveBotConfig {
     public static int sellPrice = 100000;
 
     public static int clickDelay = 150;
-    public static int actionDelay = 200;  // было 150 → теперь 200 (крафт медленнее)
+    public static int actionDelay = 200;  // АНВИЛ (не трогаем)
+    public static int craftDelay = 230;   // КРАФТ (+30 мс)
+    public static int buyDelay = 130;     // ПОКУПКА (+30 мс)
     public static int warpDelay = 1500;
 
     public static double lastX = 0, lastY = 0, lastZ = 0;
