@@ -89,49 +89,64 @@ public class PveBotManager {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null) saveCoords(mc);
 
-        // === ФИКС МУЛЬТИАККАУНТА: отключаем паузу при потере фокуса ===
         disablePauseOnLostFocus(mc);
-
-        // Закрываем случайно открытый экран (pause menu и т.п.)
         closeAnyScreen(mc);
     }
 
+    // === ФИКС МУЛЬТИАККАУНТА: pauseOnLostFocus = false ===
     private static void disablePauseOnLostFocus(Minecraft mc) {
         if (mc.options == null) return;
         try {
             java.lang.reflect.Field f = mc.options.getClass().getField("pauseOnLostFocus");
             Object val = f.get(mc.options);
+
             if (val instanceof Boolean) {
                 f.setBoolean(mc.options, false);
                 return;
             }
-            if (val != null) {
+            if (val == null) return;
+
+            // Try multiple setter signatures (OptionInstance / SimpleOption / etc.)
+            Class<?> cls = val.getClass();
+            String[] methods = {"set", "setValue"};
+            for (String name : methods) {
+                // set(boolean)
                 try {
-                    val.getClass().getMethod("set", Object.class).invoke(val, false);
-                } catch (Exception e1) {
-                    try {
-                        val.getClass().getMethod("set", Boolean.class).invoke(val, false);
-                    } catch (Exception e2) {
-                        // ignore
-                    }
-                }
+                    java.lang.reflect.Method m = cls.getMethod(name, boolean.class);
+                    m.invoke(val, false);
+                    return;
+                } catch (NoSuchMethodException ignored) { }
+                // set(Boolean)
+                try {
+                    java.lang.reflect.Method m = cls.getMethod(name, Boolean.class);
+                    m.invoke(val, false);
+                    return;
+                } catch (NoSuchMethodException ignored) { }
+                // set(Object)
+                try {
+                    java.lang.reflect.Method m = cls.getMethod(name, Object.class);
+                    m.invoke(val, Boolean.FALSE);
+                    return;
+                } catch (NoSuchMethodException ignored) { }
             }
-        } catch (Exception e) {
-            // ignore - API может отличаться
+        } catch (Exception ignored) {
+            // If reflection fails, continue — game may still work
         }
     }
 
+    // === ФИКС МУЛЬТИАККАУНТА: закрыть случайный экран (pause menu) ===
     private static void closeAnyScreen(Minecraft mc) {
-        if (mc.screen == null) return;
-        if (mc.screen instanceof InventoryScreen) return; // инвентарь не трогаем
+        Screen curScreen = mc.gui.screen();
+        if (curScreen == null) return;
+        if (curScreen instanceof InventoryScreen) return;
         try {
             java.lang.reflect.Method onClose = Screen.class.getDeclaredMethod("onClose");
             onClose.setAccessible(true);
-            onClose.invoke(mc.screen);
+            onClose.invoke(curScreen);
         } catch (Exception e) {
             try {
                 if (mc.player != null) mc.player.closeContainer();
-            } catch (Exception e2) { }
+            } catch (Exception ignored) { }
         }
     }
 
@@ -157,7 +172,7 @@ public class PveBotManager {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // Safety-net: если открыт pause/GameMenu (например, от старого запуска), пытаемся закрыть
+        // Safety-net: если открыт pause/GameMenu — пытаемся закрыть
         Screen curScreen = mc.gui.screen();
         if (curScreen != null && !(curScreen instanceof InventoryScreen)) {
             String cn = curScreen.getClass().getSimpleName();
@@ -167,7 +182,7 @@ public class PveBotManager {
                     onClose.setAccessible(true);
                     onClose.invoke(curScreen);
                 } catch (Exception e) {
-                    try { mc.player.closeContainer(); } catch (Exception e2) { }
+                    try { mc.player.closeContainer(); } catch (Exception ignored) { }
                 }
                 return;
             }
@@ -180,19 +195,18 @@ public class PveBotManager {
 
         switch (state) {
             case TP_503:
-                // Закрываем экран, если случайно остался открыт
-                if (screen != null) { try { mc.player.closeContainer(); } catch (Exception e) {} }
+                if (screen != null) { try { mc.player.closeContainer(); } catch (Exception ignored) { } }
                 PveBotConfig.currentTargetAnarchy = PveBotConfig.craftAnarchy;
                 mc.player.connection.sendCommand("an" + PveBotConfig.craftAnarchy);
                 state = State.WAIT_503;
                 PveBotConfig.isTeleporting = true;
                 shopRetry = 0;
                 waitRetry = 0;
-                nextActionTime = System.currentTimeMillis() + 1000; // УВЕЛИЧЕНО
+                nextActionTime = System.currentTimeMillis() + 1000;
                 break;
 
             case WAIT_503:
-                if (screen != null) { try { mc.player.closeContainer(); } catch (Exception e) {} }
+                if (screen != null) { try { mc.player.closeContainer(); } catch (Exception ignored) { } }
                 PveBotConfig.isTeleporting = false;
                 PveBotConfig.antiAfkFreezeUntil = System.currentTimeMillis() + 3000;
                 saveCoords(mc);
@@ -200,7 +214,7 @@ public class PveBotManager {
                 waitRetry = 0;
                 mc.player.connection.sendCommand("shop");
                 state = State.OPEN_SHOP;
-                nextActionTime = System.currentTimeMillis() + 800; // УВЕЛИЧЕНО
+                nextActionTime = System.currentTimeMillis() + 800;
                 break;
 
             case OPEN_SHOP:
@@ -215,7 +229,6 @@ public class PveBotManager {
                         mc.player.connection.sendCommand("shop");
                         nextActionTime = System.currentTimeMillis() + 800;
                     } else {
-                        // Не открывается — перезапускаем цикл с TP_503 (не stop!)
                         shopRetry = 0;
                         state = State.TP_503;
                         nextActionTime = System.currentTimeMillis() + 500;
@@ -230,7 +243,7 @@ public class PveBotManager {
                     nextActionTime = System.currentTimeMillis();
                 } else {
                     waitRetry++;
-                    if (waitRetry > 50) { // 5 секунд без экрана → перезапуск
+                    if (waitRetry > 50) {
                         waitRetry = 0;
                         shopRetry = 0;
                         state = State.TP_503;
@@ -247,16 +260,15 @@ public class PveBotManager {
                     nextActionTime = System.currentTimeMillis();
                 } else {
                     shopRetry++;
-                    if (shopRetry > 50) { // 5+ секунд, серв не открыл меню
+                    if (shopRetry > 50) {
                         shopRetry = 0;
-                        try { mc.player.closeContainer(); } catch (Exception e) {}
+                        try { mc.player.closeContainer(); } catch (Exception ignored) { }
                         state = State.TP_503;
                         nextActionTime = System.currentTimeMillis() + 500;
                     } else nextActionTime = System.currentTimeMillis() + 100;
                 }
                 break;
 
-            // === ПОКУПКА: buyDelay (130 мс) ===
             case BUY_EMERALDS:
                 if (screen == null) {
                     mc.player.connection.sendCommand("shop");
@@ -298,7 +310,6 @@ public class PveBotManager {
                 nextActionTime = System.currentTimeMillis() + 200;
                 break;
 
-            // === КРАФТ: craftDelay (230 мс) ===
             case CRAFTING_ARMOR:
                 if (screen == null) break;
 
@@ -392,7 +403,6 @@ public class PveBotManager {
                 nextActionTime = System.currentTimeMillis() + 500;
                 break;
 
-            // === АНВИЛ: actionDelay (200 мс, не трогаем) ===
             case COMBINE_ARMOR:
                 if (screen != null) {
                     if (anvilStage == 0) {
@@ -643,7 +653,6 @@ public class PveBotManager {
 
     private static boolean checkCompass(Minecraft mc) {
         if (mc.player == null) return false;
-        // ФИКС: не мешаем ТП-процессу
         if (PveBotConfig.isTeleporting) return false;
         ItemStack compass = mc.player.getInventory().getItem(4);
         if (!compass.isEmpty() && compass.is(Items.COMPASS)) {
@@ -847,7 +856,7 @@ public class PveBotManager {
             if (forward) mc.options.keyUp.setDown(true); else mc.options.keyDown.setDown(true);
 
             new Thread(() -> {
-                try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+                try { Thread.sleep(50); } catch (InterruptedException ignored) { }
                 mc.options.keyUp.setDown(false); mc.options.keyDown.setDown(false);
                 PveBotConfig.isAntiAfkMoving = false;
             }).start();
