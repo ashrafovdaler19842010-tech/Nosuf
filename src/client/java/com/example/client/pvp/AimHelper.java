@@ -1,11 +1,14 @@
 package com.example.client.pvp;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -13,13 +16,15 @@ import java.util.Map;
 
 public class AimHelper {
     public static boolean enabled = false;
-    public static int speedTicks = 0; // 0 = тот же тик, 1 = следующий
+    public static int speedTicks = 0;
     public static double range = 3.0;
 
     private static final Map<Entity, AABB> originalBoxes = new HashMap<>();
 
     private static int currentTick = 0;
     private static Entity pendingTarget = null;
+    private static float pendingSavedYaw = 0f;
+    private static float pendingSavedPitch = 0f;
 
     public static void rememberOriginalBox(Entity entity, AABB box) {
         originalBoxes.put(entity, box);
@@ -36,6 +41,12 @@ public class AimHelper {
             if (t.isAlive() && mc.player.distanceTo(t) <= range) {
                 attackLikeVanilla(mc, t);
             }
+            // Возврат углов и отправка обратного Rot
+            mc.player.setYRot(pendingSavedYaw);
+            mc.player.setXRot(pendingSavedPitch);
+            sendRotPacket(mc, pendingSavedYaw, pendingSavedPitch);
+            // Возврат FreeLook (повторное нажатие E)
+            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
         }
     }
 
@@ -47,37 +58,56 @@ public class AimHelper {
         Player target = findTarget(mc);
         if (target == null) return false;
 
-        // Попал в оригинальный хитбокс — аим не работает
-        if (isHittingOriginal(mc, target)) return false;
+        // Убедиться, что оригинальный хитбокс сохранён миксином
+        target.getBoundingBox();
 
-        // Не попал даже в мнимый — аим не работает
+        // Если попал в оригинальный — ванилла, аим не трогаем
+        if (isHittingOriginal(mc, target)) return false;
+        // Если не попал даже в мнимый — аим не трогаем
         if (!isHittingExpanded(mc, target)) return false;
 
         float[] rot = rotationsTo(mc, target);
 
         if (speedTicks == 0) {
-            // 0 тиков: локально крутим, шлём Rot, бьём, возвращаем локально
             float savedYaw = mc.player.getYRot();
             float savedPitch = mc.player.getXRot();
+
+            // Переключаем FreeLook (эмуляция E)
+            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
 
             mc.player.setYRot(rot[0]);
             mc.player.setXRot(rot[1]);
             sendRotPacket(mc, rot[0], rot[1]);
+
             attackLikeVanilla(mc, target);
+
             mc.player.setYRot(savedYaw);
             mc.player.setXRot(savedPitch);
+            sendRotPacket(mc, savedYaw, savedPitch);
+
+            // Возвращаем FreeLook
+            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
         } else {
-            // 1 тик: шлём Rot сейчас, удар в следующем тике
+            pendingSavedYaw = mc.player.getYRot();
+            pendingSavedPitch = mc.player.getXRot();
+
+            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
+
+            mc.player.setYRot(rot[0]);
+            mc.player.setXRot(rot[1]);
             sendRotPacket(mc, rot[0], rot[1]);
+
             pendingTarget = target;
         }
 
-        return true; // отменяем ванильную атаку
+        return true;
     }
 
     private static void attackLikeVanilla(Minecraft mc, Entity target) {
-        // Ванильная атака: gameMode.attack сам отправит Interact + нужную Swing-анимацию
+        // 1) Пакет атаки
         mc.gameMode.attack(mc.player, target);
+        // 2) Пакет взмаха (PunchPacket) — ровно как при ванильном ЛКМ
+        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
     }
 
     private static void sendRotPacket(Minecraft mc, float yaw, float pitch) {
@@ -102,7 +132,11 @@ public class AimHelper {
 
     private static boolean isHittingOriginal(Minecraft mc, Player target) {
         AABB original = originalBoxes.get(target);
-        if (original == null) original = target.getBoundingBox();
+        if (original == null) {
+            target.getBoundingBox();
+            original = originalBoxes.get(target);
+        }
+        if (original == null) return false;
         return rayHitsBox(mc, original);
     }
 
