@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 
 public class PacketLogger {
     public static boolean enabled = false;
@@ -19,7 +19,7 @@ public class PacketLogger {
         boolean interesting =
             packet instanceof ServerboundMovePlayerPacket
             || packet instanceof ServerboundInteractPacket
-            || packet instanceof ServerboundSwingPacket;
+            || packet instanceof ServerboundPunchPacket;
 
         if (!interesting) return;
 
