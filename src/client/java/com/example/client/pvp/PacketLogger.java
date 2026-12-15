@@ -2,8 +2,6 @@ package com.example.client.pvp;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class PacketLogger {
     public static boolean enabled = false;
@@ -15,23 +13,38 @@ public class PacketLogger {
         if (mc.player == null) return;
 
         String name = packet.getClass().getSimpleName();
-        boolean interesting =
-            packet instanceof ServerboundMovePlayerPacket
-            || packet instanceof ServerboundInteractPacket;
+        String lower = name.toLowerCase();
 
-        if (!interesting) return;
+        // Чёрный список: движение, углы, пинг, чат, инвентарь, тик
+        if (lower.contains("moveplayer")
+                || lower.contains("movevehicle")
+                || lower.contains("keepalive")
+                || lower.contains("clienttick")
+                || lower.contains("chat")
+                || lower.contains("command")
+                || lower.contains("container")
+                || lower.contains("setcarried")
+                || lower.contains("playerinput")
+                || lower.contains("playercommand")
+                || lower.contains("custompayload")
+                || lower.contains("clientinformation")
+                || lower.contains("pong")
+                || lower.contains("ping")
+                || lower.contains("recipe")
+                || lower.contains("pickitem")
+                || lower.contains("changedifficulty")
+                || lower.contains("resourcepack")
+                || lower.contains("seenadvancements")
+                || lower.contains("acceptteleportation")
+                || lower.contains("teleport")
+                || lower.contains("tickend")) {
+            return;
+        }
 
         long now = System.currentTimeMillis();
         long delta = (lastLogTime == 0) ? 0 : (now - lastLogTime);
 
         String line = "§7[PKT] §f+" + delta + "ms §e" + name;
-
-        if (packet instanceof ServerboundMovePlayerPacket.Rot rot) {
-            line += String.format(" §ayaw=%.1f pitch=%.1f", rot.getYRot(0), rot.getXRot(0));
-        } else if (packet instanceof ServerboundMovePlayerPacket.PosRot pr) {
-            line += String.format(" §ayaw=%.1f pitch=%.1f", pr.getYRot(0), pr.getXRot(0));
-        }
-
         mc.player.sendSystemMessage(Component.literal(line));
         lastLogTime = now;
     }
