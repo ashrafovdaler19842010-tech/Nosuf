@@ -25,15 +25,16 @@ public class EntityHitboxMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || self == mc.player) return;
 
-        // Только если в руке меч
-        ItemStack held = mc.player.getMainHandItem();
-        boolean isSword = held.is(Items.WOODEN_SWORD)
-                || held.is(Items.STONE_SWORD)
-                || held.is(Items.IRON_SWORD)
-                || held.is(Items.GOLDEN_SWORD)
-                || held.is(Items.DIAMOND_SWORD)
-                || held.is(Items.NETHERITE_SWORD);
-        if (!isSword) return;
+        if (AimHelper.swordOnly) {
+            ItemStack held = mc.player.getMainHandItem();
+            boolean isSword = held.is(Items.WOODEN_SWORD)
+                    || held.is(Items.STONE_SWORD)
+                    || held.is(Items.IRON_SWORD)
+                    || held.is(Items.GOLDEN_SWORD)
+                    || held.is(Items.DIAMOND_SWORD)
+                    || held.is(Items.NETHERITE_SWORD);
+            if (!isSword) return;
+        }
 
         double distSq = mc.player.distanceToSqr(self);
         if (distSq > AimHelper.range * AimHelper.range) return;
