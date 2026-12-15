@@ -20,11 +20,10 @@ public class TemplateModClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // В 26.3 Type.KEYSYM -> Type.KEYBOARD, KEY_NONE -> UNKNOWN
         aimKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.nosuf.aim", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN, "category.nosuf"));
+                "key.nosuf.aim", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), "category.nosuf"));
         triggerKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.nosuf.trigger", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN, "category.nosuf"));
+                "key.nosuf.trigger", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), "category.nosuf"));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (PveBotManager.isRunning) PveBotManager.tick();
