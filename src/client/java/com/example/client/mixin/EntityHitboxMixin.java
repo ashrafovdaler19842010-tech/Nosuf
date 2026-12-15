@@ -42,8 +42,9 @@ public class EntityHitboxMixin {
         AABB original = cir.getReturnValue();
         AimHelper.rememberOriginalBox(self, original);
 
-        double expandX = original.getXsize() * 0.5;
-        double expandZ = original.getZsize() * 0.5;
+        double f = AimHelper.expandFactor - 1.0; // 1.4 -> 0.4
+        double expandX = original.getXsize() * f * 0.5;
+        double expandZ = original.getZsize() * f * 0.5;
         cir.setReturnValue(original.inflate(expandX, 0.0, expandZ));
     }
 }
