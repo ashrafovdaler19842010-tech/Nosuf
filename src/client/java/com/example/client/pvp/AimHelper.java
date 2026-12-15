@@ -16,7 +16,7 @@ import java.util.Map;
 
 public class AimHelper {
     public static boolean enabled = false;
-    public static int speedTicks = 0;
+    public static int speedTicks = 0; // 0 = тот же тик, 1 = следующий
     public static double range = 3.0;
 
     private static final Map<Entity, AABB> originalBoxes = new HashMap<>();
@@ -41,12 +41,12 @@ public class AimHelper {
             if (t.isAlive() && mc.player.distanceTo(t) <= range) {
                 attackLikeVanilla(mc, t);
             }
-            // Возврат углов и отправка обратного Rot
+            // Возврат углов и обратный Rot
             mc.player.setYRot(pendingSavedYaw);
             mc.player.setXRot(pendingSavedPitch);
             sendRotPacket(mc, pendingSavedYaw, pendingSavedPitch);
-            // Возврат FreeLook (повторное нажатие E)
-            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
+            // Возврат FreeLook (повторное нажатие V)
+            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
         }
     }
 
@@ -72,8 +72,8 @@ public class AimHelper {
             float savedYaw = mc.player.getYRot();
             float savedPitch = mc.player.getXRot();
 
-            // Переключаем FreeLook (эмуляция E)
-            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
+            // Включаем FreeLook (нажатие V)
+            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
 
             mc.player.setYRot(rot[0]);
             mc.player.setXRot(rot[1]);
@@ -85,13 +85,14 @@ public class AimHelper {
             mc.player.setXRot(savedPitch);
             sendRotPacket(mc, savedYaw, savedPitch);
 
-            // Возвращаем FreeLook
-            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
+            // Выключаем FreeLook (повторное нажатие V)
+            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
         } else {
             pendingSavedYaw = mc.player.getYRot();
             pendingSavedPitch = mc.player.getXRot();
 
-            KeyMapping.click(InputConstants.getKey("key.keyboard.e"));
+            // Включаем FreeLook
+            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
 
             mc.player.setYRot(rot[0]);
             mc.player.setXRot(rot[1]);
