@@ -2,13 +2,13 @@ package com.example.client.pvp;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -21,15 +21,17 @@ public class EspRenderer {
     public static boolean enabled = false;
 
     public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        LevelRenderEvents.END_MAIN.register(context -> {
             if (!enabled) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.level == null) return;
 
             PoseStack matrices = context.matrixStack();
             MultiBufferSource consumers = context.consumers();
-            Camera camera = context.camera();
-            if (consumers == null || matrices == null) return;
+            if (matrices == null || consumers == null) return;
+
+            Camera camera = mc.gameRenderer.getMainCamera();
+            if (camera == null) return;
 
             for (Player p : mc.level.players()) {
                 if (p == mc.player) continue;
@@ -39,12 +41,12 @@ public class EspRenderer {
                     AABB box = p.getBoundingBox();
                     LevelRenderer.renderLineBox(
                             matrices,
-                            consumers.getBuffer(RenderType.lines()),
+                            consumers.getBuffer(RenderTypes.lines()),
                             box, 0f, 1f, 0f, 1f
                     );
                     drawFilledBox(
                             matrices,
-                            consumers.getBuffer(RenderType.debugFilledBox()),
+                            consumers.getBuffer(RenderTypes.debugFilledBox()),
                             box, 0f, 1f, 0f, 0.2f
                     );
                 }
@@ -53,15 +55,13 @@ public class EspRenderer {
                 Vec3 pos = p.position().add(0, p.getBbHeight() + 0.5, 0);
 
                 matrices.pushPose();
-                // camera.getPos() вместо getPosition()
-                Vec3 camPos = camera.getPos();
+                Vec3 camPos = camera.getCameraPos();
                 matrices.translate(
                         pos.x - camPos.x,
                         pos.y - camPos.y,
                         pos.z - camPos.z
                 );
-                // В 26.3 mulPose принимает Matrix4f, а не Quaternionf
-                Quaternionf rot = camera.rotation();
+                Quaternionf rot = camera.getRotation();
                 matrices.mulPose(new Matrix4f().rotation(rot));
                 matrices.scale(-0.025f, -0.025f, 0.025f);
 
@@ -123,11 +123,10 @@ public class EspRenderer {
     }
 
     private static String armorIcons(Player p) {
-        // getArmorStack вместо getArmor
-        return icon(p.getInventory().getArmorStack(3), "H")
-             + icon(p.getInventory().getArmorStack(2), "C")
-             + icon(p.getInventory().getArmorStack(1), "L")
-             + icon(p.getInventory().getArmorStack(0), "B");
+        return icon(p.getInventory().getArmor(3), "H")
+             + icon(p.getInventory().getArmor(2), "C")
+             + icon(p.getInventory().getArmor(1), "L")
+             + icon(p.getInventory().getArmor(0), "B");
     }
 
     private static String icon(ItemStack stack, String letter) {
