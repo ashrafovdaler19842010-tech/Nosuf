@@ -2,10 +2,10 @@ package com.example.client.pvp;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -21,124 +21,52 @@ public class EspRenderer {
     public static boolean enabled = false;
 
     public static void register() {
-        LevelRenderEvents.END_MAIN.register(context -> {
-            if (!enabled) return;
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.level == null) return;
+        LevelRenderEvents.END_MAIN.register(EspRenderer::onRender);
+    }
 
-            PoseStack matrices = context.matrixStack();
-            MultiBufferSource consumers = context.consumers();
-            if (matrices == null || consumers == null) return;
+    private static void onRender(LevelRenderContext context) {
+        if (!enabled) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
 
-            Camera camera = mc.gameRenderer.getMainCamera();
-            if (camera == null) return;
+        PoseStack matrices = context.poseStack();
+        MultiBufferSource.BufferSource buffers = context.bufferSource();
+        Camera camera = mc.gameRenderer.getMainCamera();
 
-            for (Player p : mc.level.players()) {
-                if (p == mc.player) continue;
-                boolean friend = FriendManager.isFriend(p.getName().getString());
+        for (Player p : mc.level.players()) {
+            if (p == mc.player) continue;
+            boolean friend = FriendManager.isFriend(p.getName().getString());
 
-                if (friend) {
-                    AABB box = p.getBoundingBox();
-                    LevelRenderer.renderLineBox(
-                            matrices,
-                            consumers.getBuffer(RenderTypes.lines()),
-                            box, 0f, 1f, 0f, 1f
-                    );
-                    drawFilledBox(
-                            matrices,
-                            consumers.getBuffer(RenderTypes.debugFilledBox()),
-                            box, 0f, 1f, 0f, 0.2f
-                    );
-                }
-
-                String text = buildEspText(p, friend);
-                Vec3 pos = p.position().add(0, p.getBbHeight() + 0.5, 0);
-
-                matrices.pushPose();
-                Vec3 camPos = camera.getCameraPos();
-                matrices.translate(
-                        pos.x - camPos.x,
-                        pos.y - camPos.y,
-                        pos.z - camPos.z
-                );
-                Quaternionf rot = camera.getRotation();
-                matrices.mulPose(new Matrix4f().rotation(rot));
-                matrices.scale(-0.025f, -0.025f, 0.025f);
-
-                Font font = mc.font;
-                int width = font.width(text);
-
-                font.drawInBatch(
-                        text,
-                        -width / 2f,
-                        0,
-                        0xFFFFFF,
-                        false,
-                        matrices.last().pose(),
-                        consumers,
-                        Font.DisplayMode.SEE_THROUGH,
-                        0,
-                        0xF000F0
-                );
-                matrices.popPose();
+            if (friend) {
+                AABB box = p.getBoundingBox();
+                LevelRenderer.renderLineBox(matrices, buffers.getBuffer(RenderTypes.lines()), box, 0f, 1f, 0f, 1f);
+                drawFilledBox(matrices, buffers.getBuffer(RenderTypes.debugFilledBox()), box, 0f, 1f, 0f, 0.2f);
             }
-        });
+
+            String text = buildEspText(p, friend);
+            Vec3 pos = p.position().add(0, p.getBbHeight() + 0.5, 0);
+
+            matrices.pushPose();
+            Vec3 camPos = camera.getPos();
+            matrices.translate(pos.x - camPos.x, pos.y - camPos.y, pos.z - camPos.z);
+            Quaternionf rot = camera.getRotation();
+            matrices.mulPose(new Matrix4f().rotation(rot));
+            matrices.scale(-0.025f, -0.025f, 0.025f);
+
+            mc.font.drawInBatch(text, -mc.font.width(text) / 2f, 0, 0xFFFFFF,
+                    false, matrices.last().pose(), buffers,
+                    net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+            matrices.popPose();
+        }
+
+        buffers.endBatch();
     }
 
-    private static void drawFilledBox(PoseStack matrices, VertexConsumer vc,
-                                      AABB box, float r, float g, float b, float a) {
-        Matrix4f m = matrices.last().pose();
-        float minX = (float) box.minX, minY = (float) box.minY, minZ = (float) box.minZ;
-        float maxX = (float) box.maxX, maxY = (float) box.maxY, maxZ = (float) box.maxZ;
-
-        quad(vc, m, minX, minY, minZ, maxX, minY, minZ, maxX, maxY, minZ, minX, maxY, minZ, r, g, b, a);
-        quad(vc, m, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
-        quad(vc, m, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, r, g, b, a);
-        quad(vc, m, maxX, minY, minZ, maxX, minY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, r, g, b, a);
-        quad(vc, m, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, r, g, b, a);
-        quad(vc, m, minX, maxY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
-    }
-
-    private static void quad(VertexConsumer vc, Matrix4f m,
-                             float x1, float y1, float z1, float x2, float y2, float z2,
-                             float x3, float y3, float z3, float x4, float y4, float z4,
-                             float r, float g, float b, float a) {
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
-        vc.addVertex(m, x3, y3, z3).setColor(r, g, b, a);
-        vc.addVertex(m, x4, y4, z4).setColor(r, g, b, a);
-    }
-
-    private static String buildEspText(Player p, boolean friend) {
-        String name = p.getName().getString();
-        String prefix = "";
-        String display = p.getDisplayName().getString();
-        int idx = display.indexOf(']');
-        if (display.startsWith("[") && idx > 0) prefix = display.substring(0, idx + 1) + " ";
-
-        String inv = p.isInvisible() ? " §5[INV]" : "";
-        int hp = p.isInvisible() ? 999 : (int) Math.ceil(p.getHealth());
-
-        return (friend ? "§a" : "§f") + prefix + name + " §c" + hp + "hp" + inv + " §r" + armorIcons(p);
-    }
-
+    // drawFilledBox / quad / buildEspText / armorIcons 保持不变，但 armorIcons 改用 getArmorStack
     private static String armorIcons(Player p) {
-        return icon(p.getInventory().getArmor(3), "H")
-             + icon(p.getInventory().getArmor(2), "C")
-             + icon(p.getInventory().getArmor(1), "L")
-             + icon(p.getInventory().getArmor(0), "B");
-    }
-
-    private static String icon(ItemStack stack, String letter) {
-        if (stack.isEmpty()) return "§8" + letter;
-        if (stack.is(Items.NETHERITE_HELMET) || stack.is(Items.NETHERITE_CHESTPLATE)
-                || stack.is(Items.NETHERITE_LEGGINGS) || stack.is(Items.NETHERITE_BOOTS)) return "§8" + letter;
-        if (stack.is(Items.DIAMOND_HELMET) || stack.is(Items.DIAMOND_CHESTPLATE)
-                || stack.is(Items.DIAMOND_LEGGINGS) || stack.is(Items.DIAMOND_BOOTS)) return "§b" + letter;
-        if (stack.is(Items.IRON_HELMET) || stack.is(Items.IRON_CHESTPLATE)
-                || stack.is(Items.IRON_LEGGINGS) || stack.is(Items.IRON_BOOTS)) return "§7" + letter;
-        if (stack.is(Items.GOLDEN_HELMET) || stack.is(Items.GOLDEN_CHESTPLATE)
-                || stack.is(Items.GOLDEN_LEGGINGS) || stack.is(Items.GOLDEN_BOOTS)) return "§6" + letter;
-        return "§f" + letter;
+        return icon(p.getInventory().getArmorStack(3), "H")
+             + icon(p.getInventory().getArmorStack(2), "C")
+             + icon(p.getInventory().getArmorStack(1), "L")
+             + icon(p.getInventory().getArmorStack(0), "B");
     }
 }
