@@ -4,10 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "ExampleClientMixin",
-    "InventoryAccessor",
-    "EntityHitboxMixin",
-    "MinecraftAttackMixin",
-    "PacketLoggerMixin"
+    "InventoryAccessor"
   ],
   "injectors": { "defaultRequire": 1 }
 }
