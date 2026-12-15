@@ -26,9 +26,13 @@ public class EntityHitboxMixin {
         double distSq = mc.player.distanceToSqr(self);
         if (distSq > AimHelper.range * AimHelper.range) return;
 
-        AABB bb = cir.getReturnValue();
-        double expandX = bb.getXsize() / 2.0;
-        double expandZ = bb.getZsize() / 2.0;
-        cir.setReturnValue(bb.inflate(expandX, 0.0, expandZ));
+        // Сохраняем оригинальный хитбокс в AimHelper для проверки попадания
+        AABB original = cir.getReturnValue();
+        AimHelper.rememberOriginalBox(self, original);
+
+        // Расширенный (мнимый) хитбокс — только для raycast
+        double expandX = original.getXsize() * 0.5;
+        double expandZ = original.getZsize() * 0.5;
+        cir.setReturnValue(original.inflate(expandX, 0.0, expandZ));
     }
 }
