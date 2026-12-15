@@ -1,6 +1,5 @@
 package com.example.client.pvp;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -10,35 +9,50 @@ import net.minecraft.world.phys.Vec3;
 
 public class AimAssist {
     public static boolean enabled = false;
-    public static double speed1 = 5.0;   // градусов/тик при малом угле
-    public static double speed2 = 15.0;  // градусов/тик при большом угле
-    public static double range = 4.5;
-    public static double angleThreshold = 15.0; // порог переключения speed1/speed2
+    public static double speed1 = 5.0;
+    public static double speed2 = 15.0;
+    public static double range = 4.0;
+    public static double angleThreshold = 15.0;
 
     private static double currentSpeed = 0;
+    private static Player lockedTarget = null;
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.level == null) return;
-        if (!enabled) return;
-        if (mc.options.keyAttack == null || !mc.options.keyAttack.isDown()) return;
 
-        Player target = findTarget(mc, p);
-        if (target == null) return;
+        if (!enabled) {
+            lockedTarget = null;
+            currentSpeed = 0;
+            return;
+        }
 
-        float targetYaw = getClosestYawX(mc, target, p);
+        // Проверка жизнеспособности текущей цели
+        if (lockedTarget != null) {
+            if (!lockedTarget.isAlive() || p.distanceTo(lockedTarget) > 5.0) {
+                lockedTarget = null;
+            }
+        }
+
+        // Поиск новой цели, если нет текущей
+        if (lockedTarget == null) {
+            lockedTarget = findTarget(mc, p);
+        }
+
+        if (lockedTarget == null) return;
+
+        float targetYaw = getClosestYawX(mc, lockedTarget, p);
         float curYaw = p.getYRot();
         float delta = wrapDegrees(targetYaw - curYaw);
 
         double absDelta = Math.abs(delta);
-        if (absDelta < 0.3) return; // уже наведено
+        if (absDelta < 0.3) return;
 
+        // Плавный переход между скоростями
         double targetSpeed = (absDelta < angleThreshold) ? speed1 : speed2;
-
-        // Плавный переход скорости
         if (currentSpeed == 0) currentSpeed = targetSpeed;
-        currentSpeed += (targetSpeed - currentSpeed) * 0.35;
+        currentSpeed += (targetSpeed - currentSpeed) * 0.15;
         if (currentSpeed < 0.1) currentSpeed = 0.1;
 
         double step = Math.min(absDelta, currentSpeed);
@@ -46,7 +60,7 @@ public class AimAssist {
 
         p.setYRot(newYaw);
         p.connection.send(new ServerboundMovePlayerPacket.Rot(
-            newYaw, p.getXRot(), p.onGround(), p.horizontalCollision
+                newYaw, p.getXRot(), p.onGround(), p.horizontalCollision
         ));
     }
 
@@ -57,7 +71,6 @@ public class AimAssist {
             if (p == me || !p.isAlive() || FriendManager.isFriend(p.getName().getString())) continue;
             double d = me.distanceToSqr(p);
             if (d > bestDist) continue;
-            // Угол по yaw < 45°
             float yawTo = getClosestYawX(mc, p, me);
             float diff = Math.abs(wrapDegrees(yawTo - me.getYRot()));
             if (diff > 45f) continue;
