@@ -16,9 +16,10 @@ import java.util.Map;
 
 public class AimHelper {
     public static boolean enabled = false;
-    public static boolean swordOnly = true; // aim sword on/off
-    public static int speedTicks = 1;       // 1 = нормально, 0 = моментально
+    public static boolean swordOnly = true;
+    public static int speedTicks = 2;      // 0..10
     public static double range = 3.0;
+    public static double expandFactor = 1.4; // хитбокс ×1.4
 
     private static final Map<Entity, AABB> originalBoxes = new HashMap<>();
 
@@ -27,6 +28,7 @@ public class AimHelper {
     private static float pendingSavedYaw = 0f;
     private static float pendingSavedPitch = 0f;
     private static int restoreAtTick = -1;
+    private static boolean freeLookActive = false;
 
     public static void rememberOriginalBox(Entity entity, AABB box) {
         originalBoxes.put(entity, box);
@@ -37,13 +39,15 @@ public class AimHelper {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        // Возврат камеры через тик после удара
         if (restoreAtTick > 0 && currentTick >= restoreAtTick) {
             mc.player.setYRot(pendingSavedYaw);
             mc.player.setXRot(pendingSavedPitch);
             sendRotPacket(mc, pendingSavedYaw, pendingSavedPitch);
-            // Выключаем FreeLook после возврата
-            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+
+            if (freeLookActive) {
+                KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+                freeLookActive = false;
+            }
             restoreAtTick = -1;
         }
     }
@@ -56,58 +60,55 @@ public class AimHelper {
         Player target = findTarget(mc);
         if (target == null) return false;
 
-        // Проверка меча
         if (swordOnly && !isHoldingSword(mc)) return false;
 
-        // Убедиться, что оригинальный хитбокс сохранён
-        target.getBoundingBox();
+        target.getBoundingBox(); // чтобы миксин запомнил оригинал
 
-        // Если попал в оригинальный — ванилла
         if (isHittingOriginal(mc, target)) return false;
-        // Если не попал даже в мнимый — ничего
         if (!isHittingExpanded(mc, target)) return false;
 
-        float[] rot = rotationsTo(mc, target);
+        float[] rot = rotationsToClosestPoint(mc, target);
 
         pendingSavedYaw = mc.player.getYRot();
         pendingSavedPitch = mc.player.getXRot();
 
-        // 1) Включаем FreeLook (V) — чтобы камера визуально не дёргалась
-        KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+        // FreeLook
+        if (!freeLookActive) {
+            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+            freeLookActive = true;
+        }
 
-        // 2) Поворачиваем камеру к цели
         mc.player.setYRot(rot[0]);
         mc.player.setXRot(rot[1]);
-
-        // 3) Отправляем Rot-пакет ДО атаки
         sendRotPacket(mc, rot[0], rot[1]);
 
-        // 4) Отправляем пакеты удара ровно как ванилла
         mc.gameMode.attack(mc.player, target);
         mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
 
-        // 5) Возврат камеры и Rot-пакета через тик (speedTicks)
         if (speedTicks == 0) {
             mc.player.setYRot(pendingSavedYaw);
             mc.player.setXRot(pendingSavedPitch);
             sendRotPacket(mc, pendingSavedYaw, pendingSavedPitch);
-            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+            if (freeLookActive) {
+                KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+                freeLookActive = false;
+            }
             restoreAtTick = -1;
         } else {
-            restoreAtTick = currentTick + 1; // вернуть через тик
+            restoreAtTick = currentTick + speedTicks;
         }
 
         return true;
     }
 
     private static boolean isHoldingSword(Minecraft mc) {
-        var held = mc.player.getMainHandItem();
-        return held.is(net.minecraft.world.item.Items.WOODEN_SWORD)
-            || held.is(net.minecraft.world.item.Items.STONE_SWORD)
-            || held.is(net.minecraft.world.item.Items.IRON_SWORD)
-            || held.is(net.minecraft.world.item.Items.GOLDEN_SWORD)
-            || held.is(net.minecraft.world.item.Items.DIAMOND_SWORD)
-            || held.is(net.minecraft.world.item.Items.NETHERITE_SWORD);
+        var h = mc.player.getMainHandItem();
+        return h.is(net.minecraft.world.item.Items.WOODEN_SWORD)
+            || h.is(net.minecraft.world.item.Items.STONE_SWORD)
+            || h.is(net.minecraft.world.item.Items.IRON_SWORD)
+            || h.is(net.minecraft.world.item.Items.GOLDEN_SWORD)
+            || h.is(net.minecraft.world.item.Items.DIAMOND_SWORD)
+            || h.is(net.minecraft.world.item.Items.NETHERITE_SWORD);
     }
 
     private static void sendRotPacket(Minecraft mc, float yaw, float pitch) {
@@ -157,10 +158,45 @@ public class AimHelper {
         return box.clip(start, end).isPresent();
     }
 
-    private static float[] rotationsTo(Minecraft mc, Entity target) {
-        double dx = target.getX() - mc.player.getX();
-        double dy = target.getEyeY() - mc.player.getEyeY();
-        double dz = target.getZ() - mc.player.getZ();
+    /**
+     * Ближайшая точка AABB (clamp) к направлению взгляда.
+     */
+    private static float[] rotationsToClosestPoint(Minecraft mc, Entity target) {
+        AABB box = originalBoxes.get(target);
+        if (box == null) {
+            target.getBoundingBox();
+            box = originalBoxes.get(target);
+        }
+        if (box == null) box = target.getBoundingBox();
+
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 look = mc.player.getViewVector(1.0f);
+
+        // Пересечение луча с AABB (ближайшая точка попадания), иначе — clamp к центру
+        Vec3 hit = box.clip(eye, new Vec3(
+            eye.x + look.x * range * 2,
+            eye.y + look.y * range * 2,
+            eye.z + look.z * range * 2
+        )).orElse(null);
+
+        // Если не попали — берём ближайшую точку AABB к направлению
+        Vec3 point;
+        if (hit != null) {
+            point = hit;
+        } else {
+            double dx = target.getX() - eye.x;
+            double dy = target.getEyeY() - eye.y;
+            double dz = target.getZ() - eye.z;
+            point = new Vec3(
+                Math.clamp(eye.x + dx, box.minX, box.maxX),
+                Math.clamp(eye.y + dy, box.minY, box.maxY),
+                Math.clamp(eye.z + dz, box.minZ, box.maxZ)
+            );
+        }
+
+        double dx = point.x - eye.x;
+        double dy = point.y - eye.y;
+        double dz = point.z - eye.z;
         double horiz = Math.sqrt(dx * dx + dz * dz);
 
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
