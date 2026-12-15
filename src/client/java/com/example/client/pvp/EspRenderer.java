@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
 public class EspRenderer {
     public static boolean enabled = false;
@@ -28,13 +29,12 @@ public class EspRenderer {
             PoseStack matrices = context.matrixStack();
             MultiBufferSource consumers = context.consumers();
             Camera camera = context.camera();
-            if (consumers == null) return;
+            if (consumers == null || matrices == null) return;
 
             for (Player p : mc.level.players()) {
                 if (p == mc.player) continue;
                 boolean friend = FriendManager.isFriend(p.getName().getString());
 
-                // 3D бокс для друзей (зелёный + заливка)
                 if (friend) {
                     AABB box = p.getBoundingBox();
                     LevelRenderer.renderLineBox(
@@ -49,17 +49,20 @@ public class EspRenderer {
                     );
                 }
 
-                // Текст над головой (ник, привилегия, HP, инвиз, броня)
                 String text = buildEspText(p, friend);
                 Vec3 pos = p.position().add(0, p.getBbHeight() + 0.5, 0);
 
                 matrices.pushPose();
+                // camera.getPos() вместо getPosition()
+                Vec3 camPos = camera.getPos();
                 matrices.translate(
-                        pos.x - camera.getPosition().x,
-                        pos.y - camera.getPosition().y,
-                        pos.z - camera.getPosition().z
+                        pos.x - camPos.x,
+                        pos.y - camPos.y,
+                        pos.z - camPos.z
                 );
-                matrices.mulPose(camera.rotation());
+                // В 26.3 mulPose принимает Matrix4f, а не Quaternionf
+                Quaternionf rot = camera.rotation();
+                matrices.mulPose(new Matrix4f().rotation(rot));
                 matrices.scale(-0.025f, -0.025f, 0.025f);
 
                 Font font = mc.font;
@@ -85,32 +88,20 @@ public class EspRenderer {
     private static void drawFilledBox(PoseStack matrices, VertexConsumer vc,
                                       AABB box, float r, float g, float b, float a) {
         Matrix4f m = matrices.last().pose();
+        float minX = (float) box.minX, minY = (float) box.minY, minZ = (float) box.minZ;
+        float maxX = (float) box.maxX, maxY = (float) box.maxY, maxZ = (float) box.maxZ;
 
-        // -Z
-        quad(vc, m, box.minX, box.minY, box.minZ, box.maxX, box.minY, box.minZ,
-                box.maxX, box.maxY, box.minZ, box.minX, box.maxY, box.minZ, r, g, b, a);
-        // +Z
-        quad(vc, m, box.minX, box.minY, box.maxZ, box.maxX, box.minY, box.maxZ,
-                box.maxX, box.maxY, box.maxZ, box.minX, box.maxY, box.maxZ, r, g, b, a);
-        // -X
-        quad(vc, m, box.minX, box.minY, box.minZ, box.minX, box.minY, box.maxZ,
-                box.minX, box.maxY, box.maxZ, box.minX, box.maxY, box.minZ, r, g, b, a);
-        // +X
-        quad(vc, m, box.maxX, box.minY, box.minZ, box.maxX, box.minY, box.maxZ,
-                box.maxX, box.maxY, box.maxZ, box.maxX, box.maxY, box.minZ, r, g, b, a);
-        // -Y
-        quad(vc, m, box.minX, box.minY, box.minZ, box.maxX, box.minY, box.minZ,
-                box.maxX, box.minY, box.maxZ, box.minX, box.minY, box.maxZ, r, g, b, a);
-        // +Y
-        quad(vc, m, box.minX, box.maxY, box.minZ, box.maxX, box.maxY, box.minZ,
-                box.maxX, box.maxY, box.maxZ, box.minX, box.maxY, box.maxZ, r, g, b, a);
+        quad(vc, m, minX, minY, minZ, maxX, minY, minZ, maxX, maxY, minZ, minX, maxY, minZ, r, g, b, a);
+        quad(vc, m, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
+        quad(vc, m, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, r, g, b, a);
+        quad(vc, m, maxX, minY, minZ, maxX, minY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, r, g, b, a);
+        quad(vc, m, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, r, g, b, a);
+        quad(vc, m, minX, maxY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
     }
 
     private static void quad(VertexConsumer vc, Matrix4f m,
-                             float x1, float y1, float z1,
-                             float x2, float y2, float z2,
-                             float x3, float y3, float z3,
-                             float x4, float y4, float z4,
+                             float x1, float y1, float z1, float x2, float y2, float z2,
+                             float x3, float y3, float z3, float x4, float y4, float z4,
                              float r, float g, float b, float a) {
         vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
         vc.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
@@ -120,7 +111,6 @@ public class EspRenderer {
 
     private static String buildEspText(Player p, boolean friend) {
         String name = p.getName().getString();
-
         String prefix = "";
         String display = p.getDisplayName().getString();
         int idx = display.indexOf(']');
@@ -129,18 +119,15 @@ public class EspRenderer {
         String inv = p.isInvisible() ? " §5[INV]" : "";
         int hp = p.isInvisible() ? 999 : (int) Math.ceil(p.getHealth());
 
-        String armor = armorIcons(p);
-
-        return (friend ? "§a" : "§f") + prefix + name + " §c" + hp + "hp" + inv + " §r" + armor;
+        return (friend ? "§a" : "§f") + prefix + name + " §c" + hp + "hp" + inv + " §r" + armorIcons(p);
     }
 
     private static String armorIcons(Player p) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(icon(p.getInventory().getArmor(3), "H"));
-        sb.append(icon(p.getInventory().getArmor(2), "C"));
-        sb.append(icon(p.getInventory().getArmor(1), "L"));
-        sb.append(icon(p.getInventory().getArmor(0), "B"));
-        return sb.toString();
+        // getArmorStack вместо getArmor
+        return icon(p.getInventory().getArmorStack(3), "H")
+             + icon(p.getInventory().getArmorStack(2), "C")
+             + icon(p.getInventory().getArmorStack(1), "L")
+             + icon(p.getInventory().getArmorStack(0), "B");
     }
 
     private static String icon(ItemStack stack, String letter) {
