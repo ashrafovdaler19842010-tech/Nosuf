@@ -42,7 +42,8 @@ public class TemplateModClient implements ClientModInitializer {
             if (mc.player != null) {
                 mc.player.sendSystemMessage(Component.literal(
                     "§a[AIM] " + (AimHelper.enabled ? "ON" : "OFF")
-                    + " §7(speed=" + AimHelper.speedTicks + ", range=" + AimHelper.range + ")"));
+                    + " §7(speed=" + AimHelper.speedTicks + ", range=" + AimHelper.range
+                    + ", swordOnly=" + AimHelper.swordOnly + ")"));
             }
             return true;
         }
@@ -53,14 +54,8 @@ public class TemplateModClient implements ClientModInitializer {
                     AimHelper.speedTicks = v;
                     if (mc.player != null) mc.player.sendSystemMessage(
                         Component.literal("§a[AIM] speed = " + v));
-                } else {
-                    if (mc.player != null) mc.player.sendSystemMessage(
-                        Component.literal("§c[AIM] speed только 0 или 1"));
                 }
-            } catch (NumberFormatException e) {
-                if (mc.player != null) mc.player.sendSystemMessage(
-                    Component.literal("§c[AIM] Формат: aim speed <0|1>"));
-            }
+            } catch (NumberFormatException e) { }
             return true;
         }
         if (msg.startsWith("aim range ")) {
@@ -74,8 +69,19 @@ public class TemplateModClient implements ClientModInitializer {
             } catch (NumberFormatException e) { }
             return true;
         }
+        if (msg.startsWith("aim sword ")) {
+            String arg = msg.substring(10).trim();
+            if (arg.equals("on")) {
+                AimHelper.swordOnly = true;
+                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = ON (меч)"));
+            } else if (arg.equals("off")) {
+                AimHelper.swordOnly = false;
+                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = OFF (любой предмет)"));
+            }
+            return true;
+        }
 
-        // === PACKET LOGGER ===
+        // === LOG ===
         if (msg.equals("log")) {
             PacketLogger.enabled = !PacketLogger.enabled;
             if (mc.player != null) mc.player.sendSystemMessage(
@@ -83,7 +89,7 @@ public class TemplateModClient implements ClientModInitializer {
             return true;
         }
 
-        // === PVE BOT ===
+        // === PVE ===
         if (msg.startsWith("sell ")) {
             try {
                 PveBotConfig.sellPrice = Integer.parseInt(msg.substring(5).trim());
