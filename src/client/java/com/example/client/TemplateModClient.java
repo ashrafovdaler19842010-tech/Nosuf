@@ -36,24 +36,24 @@ public class TemplateModClient implements ClientModInitializer {
         if (msg.startsWith("/")) msg = msg.substring(1);
         Minecraft mc = Minecraft.getInstance();
 
-        // === AIM ===
         if (msg.equals("aim")) {
             AimHelper.enabled = !AimHelper.enabled;
-            if (mc.player != null) {
-                mc.player.sendSystemMessage(Component.literal(
-                    "§a[AIM] " + (AimHelper.enabled ? "ON" : "OFF")
-                    + " §7(speed=" + AimHelper.speedTicks + ", range=" + AimHelper.range
-                    + ", swordOnly=" + AimHelper.swordOnly + ")"));
-            }
+            if (mc.player != null) mc.player.sendSystemMessage(Component.literal(
+                "§a[AIM] " + (AimHelper.enabled ? "ON" : "OFF")
+                + " §7(speed=" + AimHelper.speedTicks + ", range=" + AimHelper.range
+                + ", swordOnly=" + AimHelper.swordOnly + ")"));
             return true;
         }
         if (msg.startsWith("aim speed ")) {
             try {
                 int v = Integer.parseInt(msg.substring(10).trim());
-                if (v == 0 || v == 1) {
+                if (v >= 0 && v <= 10) {
                     AimHelper.speedTicks = v;
                     if (mc.player != null) mc.player.sendSystemMessage(
-                        Component.literal("§a[AIM] speed = " + v));
+                        Component.literal("§a[AIM] speed = " + v + " тиков"));
+                } else {
+                    if (mc.player != null) mc.player.sendSystemMessage(
+                        Component.literal("§c[AIM] speed 0..10"));
                 }
             } catch (NumberFormatException e) { }
             return true;
@@ -73,32 +73,25 @@ public class TemplateModClient implements ClientModInitializer {
             String arg = msg.substring(10).trim();
             if (arg.equals("on")) {
                 AimHelper.swordOnly = true;
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = ON (меч)"));
+                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = ON"));
             } else if (arg.equals("off")) {
                 AimHelper.swordOnly = false;
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = OFF (любой предмет)"));
+                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = OFF"));
             }
             return true;
         }
-
-        // === LOG ===
         if (msg.equals("log")) {
             PacketLogger.enabled = !PacketLogger.enabled;
             if (mc.player != null) mc.player.sendSystemMessage(
                 Component.literal("§a[LOG] " + (PacketLogger.enabled ? "ON" : "OFF")));
             return true;
         }
-
-        // === PVE ===
         if (msg.startsWith("sell ")) {
             try {
                 PveBotConfig.sellPrice = Integer.parseInt(msg.substring(5).trim());
                 if (mc.player != null) mc.player.sendSystemMessage(
                     Component.literal("§a[PVE] Цена продажи: " + PveBotConfig.sellPrice));
-            } catch (NumberFormatException e) {
-                if (mc.player != null) mc.player.sendSystemMessage(
-                    Component.literal("§c[PVE] Неверный формат цены!"));
-            }
+            } catch (NumberFormatException e) { }
             return true;
         }
         if (msg.equals("bot start")) {
