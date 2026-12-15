@@ -13,7 +13,7 @@ public class MinecraftAttackMixin {
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void onStartAttack(CallbackInfoReturnable<Boolean> cir) {
         if (AimHelper.onAttackRequested()) {
-            cir.setReturnValue(false); // отменяем ванильную атаку
+            cir.setReturnValue(true);
         }
     }
 }
