@@ -12,7 +12,6 @@ import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 public class TemplateModClient implements ClientModInitializer {
 
@@ -52,6 +51,7 @@ public class TemplateModClient implements ClientModInitializer {
         });
 
         EspRenderer.register();
+        HudRenderer.register();
     }
 
     private static void chat(Minecraft mc, String msg) {
@@ -63,6 +63,7 @@ public class TemplateModClient implements ClientModInitializer {
         if (msg.startsWith("/")) msg = msg.substring(1);
         Minecraft mc = Minecraft.getInstance();
 
+        // --- BINDS ---
         if (msg.startsWith("bind aim ")) {
             setKey(aimKey, msg.substring(9).trim());
             chat(mc, "§a[AIM] bind: " + msg.substring(9).trim());
@@ -73,6 +74,8 @@ public class TemplateModClient implements ClientModInitializer {
             chat(mc, "§a[TRIGGER] bind: " + msg.substring(13).trim());
             return true;
         }
+
+        // --- AIM SPEEDS ---
         if (msg.startsWith("speed1 ")) {
             try {
                 double v = Double.parseDouble(msg.substring(7).trim());
@@ -89,6 +92,8 @@ public class TemplateModClient implements ClientModInitializer {
             } catch (NumberFormatException ignored) {}
             return true;
         }
+
+        // --- FRIENDS ---
         if (msg.startsWith("add friend ")) {
             String nick = msg.substring(11).trim();
             FriendManager.add(nick);
@@ -105,6 +110,8 @@ public class TemplateModClient implements ClientModInitializer {
             chat(mc, "§a[FRIEND] список: " + String.join(", ", FriendManager.getFriends()));
             return true;
         }
+
+        // --- TOGGLES ---
         if (msg.equals("aim on")) { AimAssist.enabled = true; chat(mc, "§a[AIM] ON"); return true; }
         if (msg.equals("aim off")) { AimAssist.enabled = false; chat(mc, "§a[AIM] OFF"); return true; }
         if (msg.equals("trigger on")) { TriggerBot.enabled = true; chat(mc, "§a[TRIGGER] ON"); return true; }
@@ -112,6 +119,7 @@ public class TemplateModClient implements ClientModInitializer {
         if (msg.equals("esp on")) { EspRenderer.enabled = true; chat(mc, "§a[ESP] ON"); return true; }
         if (msg.equals("esp off")) { EspRenderer.enabled = false; chat(mc, "§a[ESP] OFF"); return true; }
 
+        // --- PVE ---
         if (msg.startsWith("sell ")) {
             try {
                 PveBotConfig.sellPrice = Integer.parseInt(msg.substring(5).trim());
@@ -131,6 +139,7 @@ public class TemplateModClient implements ClientModInitializer {
             chat(mc, "§c[PVE] Бот остановлен.");
             return true;
         }
+
         return false;
     }
 
