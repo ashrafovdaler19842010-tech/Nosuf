@@ -77,6 +77,7 @@ public class TemplateModClient implements ClientModInitializer {
         if (msg.startsWith("/")) msg = msg.substring(1);
         Minecraft mc = Minecraft.getInstance();
 
+        // Бинды
         if (msg.startsWith("bind aim ")) {
             setKey(aimKey, msg.substring(9).trim());
             chat(mc, "§a[AIM] bind: " + msg.substring(9).trim());
@@ -88,6 +89,7 @@ public class TemplateModClient implements ClientModInitializer {
             return true;
         }
 
+        // Скорости аима
         if (msg.startsWith("speed1 ")) {
             try {
                 double v = Double.parseDouble(msg.substring(7).trim());
@@ -105,6 +107,7 @@ public class TemplateModClient implements ClientModInitializer {
             return true;
         }
 
+        // Друзья
         if (msg.startsWith("add friend ")) {
             String nick = msg.substring(11).trim();
             FriendManager.add(nick);
@@ -122,13 +125,11 @@ public class TemplateModClient implements ClientModInitializer {
             return true;
         }
 
-        if (msg.equals("aim on")) { AimAssist.enabled = true; chat(mc, "§a[AIM] ON"); return true; }
-        if (msg.equals("aim off")) { AimAssist.enabled = false; chat(mc, "§a[AIM] OFF"); return true; }
-        if (msg.equals("trigger on")) { TriggerBot.enabled = true; chat(mc, "§a[TRIGGER] ON"); return true; }
-        if (msg.equals("trigger off")) { TriggerBot.enabled = false; chat(mc, "§a[TRIGGER] OFF"); return true; }
+        // ESP
         if (msg.equals("esp on")) { EspRenderer.enabled = true; chat(mc, "§a[ESP] ON"); return true; }
         if (msg.equals("esp off")) { EspRenderer.enabled = false; chat(mc, "§a[ESP] OFF"); return true; }
 
+        // PVE-бот
         if (msg.startsWith("sell ")) {
             try {
                 PveBotConfig.sellPrice = Integer.parseInt(msg.substring(5).trim());
