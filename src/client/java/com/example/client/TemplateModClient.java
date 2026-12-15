@@ -2,22 +2,43 @@ package com.example.client;
 
 import com.example.client.config.PveBotConfig;
 import com.example.client.pve.PveBotManager;
-import com.example.client.pvp.AimHelper;
-import com.example.client.pvp.PacketLogger;
+import com.example.client.pvp.*;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 public class TemplateModClient implements ClientModInitializer {
 
+    private static KeyMapping aimKey;
+    private static KeyMapping triggerKey;
+
     @Override
     public void onInitializeClient() {
+        aimKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.nosuf.aim", InputConstants.Type.KEYSYM, InputConstants.KEY_NONE, "category.nosuf"));
+        triggerKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.nosuf.trigger", InputConstants.Type.KEYSYM, InputConstants.KEY_NONE, "category.nosuf"));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (PveBotManager.isRunning) PveBotManager.tick();
-            AimHelper.tick();
+            TriggerBot.tick();
+            AimAssist.tick();
+
+            while (aimKey.consumeClick()) {
+                AimAssist.enabled = !AimAssist.enabled;
+                chat(client, "§a[AIM] " + (AimAssist.enabled ? "ON" : "OFF"));
+            }
+            while (triggerKey.consumeClick()) {
+                TriggerBot.enabled = !TriggerBot.enabled;
+                chat(client, "§a[TRIGGER] " + (TriggerBot.enabled ? "ON" : "OFF"));
+            }
         });
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !handleCommand(message));
@@ -29,6 +50,12 @@ public class TemplateModClient implements ClientModInitializer {
                 PveBotConfig.itemsRelisted = true;
             }
         });
+
+        EspRenderer.register();
+    }
+
+    private static void chat(Minecraft mc, String msg) {
+        if (mc.player != null) mc.player.sendSystemMessage(Component.literal(msg));
     }
 
     private static boolean handleCommand(String msg) {
@@ -36,74 +63,79 @@ public class TemplateModClient implements ClientModInitializer {
         if (msg.startsWith("/")) msg = msg.substring(1);
         Minecraft mc = Minecraft.getInstance();
 
-        if (msg.equals("aim")) {
-            AimHelper.enabled = !AimHelper.enabled;
-            if (mc.player != null) mc.player.sendSystemMessage(Component.literal(
-                "§a[AIM] " + (AimHelper.enabled ? "ON" : "OFF")
-                + " §7(speed=" + AimHelper.speedTicks + ", range=" + AimHelper.range
-                + ", swordOnly=" + AimHelper.swordOnly + ")"));
+        if (msg.startsWith("bind aim ")) {
+            setKey(aimKey, msg.substring(9).trim());
+            chat(mc, "§a[AIM] bind: " + msg.substring(9).trim());
             return true;
         }
-        if (msg.startsWith("aim speed ")) {
+        if (msg.startsWith("bind trigger ")) {
+            setKey(triggerKey, msg.substring(13).trim());
+            chat(mc, "§a[TRIGGER] bind: " + msg.substring(13).trim());
+            return true;
+        }
+        if (msg.startsWith("speed1 ")) {
             try {
-                int v = Integer.parseInt(msg.substring(10).trim());
-                if (v >= 0 && v <= 10) {
-                    AimHelper.speedTicks = v;
-                    if (mc.player != null) mc.player.sendSystemMessage(
-                        Component.literal("§a[AIM] speed = " + v + " тиков"));
-                } else {
-                    if (mc.player != null) mc.player.sendSystemMessage(
-                        Component.literal("§c[AIM] speed 0..10"));
-                }
-            } catch (NumberFormatException e) { }
+                double v = Double.parseDouble(msg.substring(7).trim());
+                AimAssist.speed1 = Math.min(100, Math.max(0.1, v));
+                chat(mc, "§a[AIM] speed1 = " + AimAssist.speed1);
+            } catch (NumberFormatException ignored) {}
             return true;
         }
-        if (msg.startsWith("aim range ")) {
+        if (msg.startsWith("speed2 ")) {
             try {
-                double v = Double.parseDouble(msg.substring(10).trim());
-                if (v > 0 && v <= 6) {
-                    AimHelper.range = v;
-                    if (mc.player != null) mc.player.sendSystemMessage(
-                        Component.literal("§a[AIM] range = " + v));
-                }
-            } catch (NumberFormatException e) { }
+                double v = Double.parseDouble(msg.substring(7).trim());
+                AimAssist.speed2 = Math.min(100, Math.max(0.1, v));
+                chat(mc, "§a[AIM] speed2 = " + AimAssist.speed2);
+            } catch (NumberFormatException ignored) {}
             return true;
         }
-        if (msg.startsWith("aim sword ")) {
-            String arg = msg.substring(10).trim();
-            if (arg.equals("on")) {
-                AimHelper.swordOnly = true;
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = ON"));
-            } else if (arg.equals("off")) {
-                AimHelper.swordOnly = false;
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[AIM] swordOnly = OFF"));
-            }
+        if (msg.startsWith("add friend ")) {
+            String nick = msg.substring(11).trim();
+            FriendManager.add(nick);
+            chat(mc, "§a[FRIEND] добавлен: " + nick);
             return true;
         }
-        if (msg.equals("log")) {
-            PacketLogger.enabled = !PacketLogger.enabled;
-            if (mc.player != null) mc.player.sendSystemMessage(
-                Component.literal("§a[LOG] " + (PacketLogger.enabled ? "ON" : "OFF")));
+        if (msg.startsWith("remove friend ")) {
+            String nick = msg.substring(14).trim();
+            FriendManager.remove(nick);
+            chat(mc, "§c[FRIEND] удалён: " + nick);
             return true;
         }
+        if (msg.equals("friend list")) {
+            chat(mc, "§a[FRIEND] список: " + String.join(", ", FriendManager.getFriends()));
+            return true;
+        }
+        if (msg.equals("aim on")) { AimAssist.enabled = true; chat(mc, "§a[AIM] ON"); return true; }
+        if (msg.equals("aim off")) { AimAssist.enabled = false; chat(mc, "§a[AIM] OFF"); return true; }
+        if (msg.equals("trigger on")) { TriggerBot.enabled = true; chat(mc, "§a[TRIGGER] ON"); return true; }
+        if (msg.equals("trigger off")) { TriggerBot.enabled = false; chat(mc, "§a[TRIGGER] OFF"); return true; }
+        if (msg.equals("esp on")) { EspRenderer.enabled = true; chat(mc, "§a[ESP] ON"); return true; }
+        if (msg.equals("esp off")) { EspRenderer.enabled = false; chat(mc, "§a[ESP] OFF"); return true; }
+
         if (msg.startsWith("sell ")) {
             try {
                 PveBotConfig.sellPrice = Integer.parseInt(msg.substring(5).trim());
-                if (mc.player != null) mc.player.sendSystemMessage(
-                    Component.literal("§a[PVE] Цена продажи: " + PveBotConfig.sellPrice));
-            } catch (NumberFormatException e) { }
+                chat(mc, "§a[PVE] Цена продажи: " + PveBotConfig.sellPrice);
+            } catch (NumberFormatException e) {
+                chat(mc, "§c[PVE] Неверный формат цены!");
+            }
             return true;
         }
         if (msg.equals("bot start")) {
             PveBotManager.start();
-            if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[PVE] Бот запущен."));
+            chat(mc, "§a[PVE] Бот запущен.");
             return true;
         }
         if (msg.equals("bot stop")) {
             PveBotManager.stop();
-            if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§c[PVE] Бот остановлен."));
+            chat(mc, "§c[PVE] Бот остановлен.");
             return true;
         }
         return false;
+    }
+
+    private static void setKey(KeyMapping mapping, String key) {
+        if (mapping == null) return;
+        mapping.setKey(InputConstants.getKey("key.keyboard." + key.toLowerCase()));
     }
 }
