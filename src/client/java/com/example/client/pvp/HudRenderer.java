@@ -1,17 +1,23 @@
 package com.example.client.pvp;
 
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 public class HudRenderer {
 
     public static void register() {
-        HudRenderCallback.EVENT.register(HudRenderer::render);
+        // В 26.3 HudRenderCallback deprecated, используем HudElementRegistry
+        HudElementRegistry.attachElementBefore(
+                Identifier.fromNamespaceAndPath("nosuf", "friend_compass"),
+                HudRenderer::render
+        );
     }
 
-    private static void render(GuiGraphics guiGraphics, float tickDelta) {
+    private static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
         if (!EspRenderer.enabled) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -39,11 +45,8 @@ public class HudRenderer {
         int x = screenW - 80;
         int y = 10;
 
-        // Фон
-        guiGraphics.fill(x - 4, y - 4, x + 56, y + 14, 0x66000000);
-
-        // Стрелка + дистанция
-        guiGraphics.drawString(mc.font, arrow + " " + dist + "m", x, y, 0x00FF00, true);
+        graphics.fill(x - 4, y - 4, x + 56, y + 14, 0x66000000);
+        graphics.drawString(mc.font, arrow + " " + dist + "m", x, y, 0x00FF00, true);
     }
 
     private static float yawTo(Player from, Player to) {
