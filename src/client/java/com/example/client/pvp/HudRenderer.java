@@ -10,8 +10,7 @@ import net.minecraft.world.entity.player.Player;
 public class HudRenderer {
 
     public static void register() {
-        // В 26.3 HudRenderCallback deprecated, используем HudElementRegistry
-        HudElementRegistry.attachElementBefore(
+        HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("nosuf", "friend_compass"),
                 HudRenderer::render
         );
@@ -46,7 +45,7 @@ public class HudRenderer {
         int y = 10;
 
         graphics.fill(x - 4, y - 4, x + 56, y + 14, 0x66000000);
-        graphics.drawString(mc.font, arrow + " " + dist + "m", x, y, 0x00FF00, true);
+        graphics.text(mc.font, arrow + " " + dist + "m", x, y, 0x00FF00, true);
     }
 
     private static float yawTo(Player from, Player to) {
