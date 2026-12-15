@@ -3,6 +3,7 @@ package com.example.client.pvp;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
@@ -21,8 +22,9 @@ public class EspRenderer {
 
                 if (friend) {
                     AABB box = p.getBoundingBox();
-                    // Зелёный куб, всегда поверх стен
-                    Gizmos.cuboid(box, 0f, 1f, 0f, 0.3f).setAlwaysOnTop();
+                    // GizmoStyle.stroke(color) — только контур; strokeAndFill — с заливкой
+                    GizmoStyle style = GizmoStyle.stroke(0xFF00FF00); // зелёный контур
+                    Gizmos.cuboid(box, style).setAlwaysOnTop();
                 }
             }
         });
