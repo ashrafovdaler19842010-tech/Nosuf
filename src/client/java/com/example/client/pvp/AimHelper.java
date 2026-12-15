@@ -2,10 +2,11 @@ package com.example.client.pvp;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -14,10 +15,9 @@ import java.util.Map;
 
 public class AimHelper {
     public static boolean enabled = false;
-    public static int speedTicks = 0; // 0 — моментально (тот же тик), 1 — следующий тик
+    public static int speedTicks = 0;
     public static double range = 3.0;
 
-    // Оригинальные (не расширенные) хитбоксы, запоминаем при рендере
     private static final Map<Entity, AABB> originalBoxes = new HashMap<>();
 
     private static float savedYaw = 0f;
@@ -53,10 +53,6 @@ public class AimHelper {
         }
     }
 
-    /**
-     * Вызывается из миксина при ЛКМ.
-     * Возвращает true, если атака обработана нами (отменяем ваниль).
-     */
     public static boolean onAttackRequested() {
         if (!enabled) return false;
         Minecraft mc = Minecraft.getInstance();
@@ -65,19 +61,12 @@ public class AimHelper {
         Player target = findTarget(mc);
         if (target == null) return false;
 
-        // Проверка: попал ли игрок в ОРИГИНАЛЬНЫЙ хитбокс
-        if (isHittingOriginal(mc, target)) {
-            // Если попал в оригинальный — аим не работает, пусть ваниль обрабатывает
-            return false;
-        }
+        // Если попал в оригинальный хитбокс — не вмешиваемся
+        if (isHittingOriginal(mc, target)) return false;
 
-        // Игрок промахивается по оригинальному, но цель в радиусе и в мнимом хитбоксе
-        // Проверяем, что луч взгляда попадает в расширенный хитбокс (мнимый)
-        if (!isHittingExpanded(mc, target)) {
-            return false;
-        }
+        // Если луч не попадает даже в расширенный — не вмешиваемся
+        if (!isHittingExpanded(mc, target)) return false;
 
-        // Поворот к цели
         float[] rot = rotationsTo(mc, target);
 
         savedYaw = mc.player.getYRot();
@@ -87,7 +76,6 @@ public class AimHelper {
         mc.player.setXRot(rot[1]);
 
         if (speedTicks == 0) {
-            // Моментально в том же тике
             sendRotPacket(mc, rot[0], rot[1]);
             attackLikeVanilla(mc, target);
             mc.player.setYRot(savedYaw);
@@ -104,11 +92,10 @@ public class AimHelper {
     }
 
     private static void attackLikeVanilla(Minecraft mc, Entity target) {
-        // Отправляем точно такие же пакеты, как ванилла при ЛКМ:
-        // 1) пакет атаки через gameMode (он сам отправит interact)
-        // 2) пакет взмаха руки (swing)
+        // Пакет атаки
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        // Пакет взмаха руки (в 26.3 нужен SwingAnimation)
+        mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
     }
 
     private static void sendRotPacket(Minecraft mc, float yaw, float pitch) {
@@ -134,23 +121,26 @@ public class AimHelper {
         return best;
     }
 
-    /** Проверка попадания луча взгляда в ОРИГИНАЛЬНЫЙ хитбокс цели */
     private static boolean isHittingOriginal(Minecraft mc, Player target) {
         AABB original = originalBoxes.get(target);
         if (original == null) original = target.getBoundingBox();
         return rayHitsBox(mc, original);
     }
 
-    /** Проверка попадания луча взгляда в РАСШИРЕННЫЙ (мнимый) хитбокс */
     private static boolean isHittingExpanded(Minecraft mc, Player target) {
-        AABB expanded = target.getBoundingBox(); // уже расширен миксином
+        AABB expanded = target.getBoundingBox();
         return rayHitsBox(mc, expanded);
     }
 
     private static boolean rayHitsBox(Minecraft mc, AABB box) {
         Vec3 start = mc.player.getEyePosition();
         Vec3 look = mc.player.getViewVector(1.0f);
-        Vec3 end = start.add(look.multiply(range * 2)); // запас
+        double dist = range * 2.0;
+        Vec3 end = new Vec3(
+            start.x + look.x * dist,
+            start.y + look.y * dist,
+            start.z + look.z * dist
+        );
         return box.clip(start, end).isPresent();
     }
 
