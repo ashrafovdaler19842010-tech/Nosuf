@@ -8,7 +8,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 public class HudRenderer {
-
     public static void register() {
         HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("nosuf", "friend_compass"),
@@ -28,10 +27,7 @@ public class HudRenderer {
             if (p == mc.player) continue;
             if (!FriendManager.isFriend(p.getName().getString())) continue;
             double d = mc.player.distanceToSqr(p);
-            if (d < best) {
-                best = d;
-                nearest = p;
-            }
+            if (d < best) { best = d; nearest = p; }
         }
         if (nearest == null) return;
 
@@ -41,10 +37,11 @@ public class HudRenderer {
         int dist = (int) Math.sqrt(best);
 
         int screenW = mc.getWindow().getGuiScaledWidth();
-        int x = screenW - 80;
+        int x = screenW - 100;
         int y = 10;
 
-        graphics.fill(x - 4, y - 4, x + 56, y + 14, 0x66000000);
+        // Увеличенная подложка
+        graphics.fill(x - 8, y - 8, x + 88, y + 24, 0xAA000000);
         graphics.text(mc.font, arrow + " " + dist + "m", x, y, 0x00FF00, true);
     }
 
