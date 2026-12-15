@@ -17,17 +17,21 @@ import java.util.Map;
 public class AimHelper {
     public static boolean enabled = false;
     public static boolean swordOnly = true;
-    public static int speedTicks = 2;      // 0..10
+    public static int speedTicks = 5;       // 0..10
     public static double range = 3.0;
-    public static double expandFactor = 1.4; // хитбокс ×1.4
+    public static double expandFactor = 1.4;
 
     private static final Map<Entity, AABB> originalBoxes = new HashMap<>();
 
-    private static int currentTick = 0;
-    private static Entity pendingTarget = null;
-    private static float pendingSavedYaw = 0f;
-    private static float pendingSavedPitch = 0f;
-    private static int restoreAtTick = -1;
+    // Состояние последовательности
+    private static int seqTick = -1;         // -1 = idle
+    private static int aimTicks = 0;
+    private static int holdTicks = 0;
+    private static int returnTicks = 0;
+    private static float startYaw = 0f, startPitch = 0f;
+    private static float targetYaw = 0f, targetPitch = 0f;
+    private static Entity seqTarget = null;
+    private static boolean attacked = false;
     private static boolean freeLookActive = false;
 
     public static void rememberOriginalBox(Entity entity, AABB box) {
@@ -35,25 +39,65 @@ public class AimHelper {
     }
 
     public static void tick() {
-        currentTick++;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
+        if (seqTick < 0) return;
 
-        if (restoreAtTick > 0 && currentTick >= restoreAtTick) {
-            mc.player.setYRot(pendingSavedYaw);
-            mc.player.setXRot(pendingSavedPitch);
-            sendRotPacket(mc, pendingSavedYaw, pendingSavedPitch);
-
-            if (freeLookActive) {
-                KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
-                freeLookActive = false;
-            }
-            restoreAtTick = -1;
+        int total = aimTicks + holdTicks + returnTicks;
+        if (seqTick >= total) {
+            finishSequence(mc);
+            return;
         }
+
+        if (seqTick < aimTicks) {
+            // Наведение: плавно от start к target
+            float progress = (seqTick + 1) / (float) aimTicks;
+            float yaw = lerpAngle(startYaw, targetYaw, progress);
+            applyRot(mc, yaw, startPitch);
+        } else if (seqTick == aimTicks) {
+            // Первый тик hold — атака
+            applyRot(mc, targetYaw, startPitch);
+            if (!attacked) {
+                attack(seqTarget);
+                attacked = true;
+            }
+        } else if (seqTick < aimTicks + holdTicks) {
+            // Держим на цели
+            applyRot(mc, targetYaw, startPitch);
+        } else {
+            // Возврат: плавно от target к start
+            int rTick = seqTick - (aimTicks + holdTicks);
+            float progress = (rTick + 1) / (float) returnTicks;
+            float yaw = lerpAngle(targetYaw, startYaw, progress);
+            applyRot(mc, yaw, startPitch);
+        }
+
+        seqTick++;
+        if (seqTick >= total) {
+            finishSequence(mc);
+        }
+    }
+
+    private static void finishSequence(Minecraft mc) {
+        if (freeLookActive) {
+            KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
+            freeLookActive = false;
+        }
+        seqTick = -1;
+        attacked = false;
+        seqTarget = null;
+    }
+
+    private static void applyRot(Minecraft mc, float yaw, float pitch) {
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(pitch);
+        sendRotPacket(mc, yaw, pitch);
     }
 
     public static boolean onAttackRequested() {
         if (!enabled) return false;
+        if (seqTick >= 0) return true; // уже идёт, не мешаем
+
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return false;
 
@@ -62,43 +106,63 @@ public class AimHelper {
 
         if (swordOnly && !isHoldingSword(mc)) return false;
 
-        target.getBoundingBox(); // чтобы миксин запомнил оригинал
+        target.getBoundingBox();
 
         if (isHittingOriginal(mc, target)) return false;
         if (!isHittingExpanded(mc, target)) return false;
 
-        float[] rot = rotationsToClosestPoint(mc, target);
+        float[] rot = rotationsToClosestX(mc, target);
 
-        pendingSavedYaw = mc.player.getYRot();
-        pendingSavedPitch = mc.player.getXRot();
+        startYaw = mc.player.getYRot();
+        startPitch = mc.player.getXRot();
+        targetYaw = rot[0];
+        targetPitch = rot[1]; // = startPitch (не меняем)
+        seqTarget = target;
 
-        // FreeLook
+        int N = Math.max(0, Math.min(10, speedTicks));
+
+        if (N <= 1) {
+            // Моментальный снап без FreeLook — всё в одном тике
+            applyRot(mc, targetYaw, targetPitch);
+            attack(target);
+            applyRot(mc, startYaw, startPitch);
+            seqTick = -1;
+            attacked = false;
+            return true;
+        }
+
+        aimTicks = (N - 1) / 2;
+        holdTicks = 1;
+        returnTicks = N - aimTicks - holdTicks;
+
+        seqTick = 0;
+        attacked = false;
+
         if (!freeLookActive) {
             KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
             freeLookActive = true;
         }
 
-        mc.player.setYRot(rot[0]);
-        mc.player.setXRot(rot[1]);
-        sendRotPacket(mc, rot[0], rot[1]);
+        return true;
+    }
 
+    private static void attack(Entity target) {
+        Minecraft mc = Minecraft.getInstance();
+        if (target == null || !target.isAlive()) return;
         mc.gameMode.attack(mc.player, target);
         mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+    }
 
-        if (speedTicks == 0) {
-            mc.player.setYRot(pendingSavedYaw);
-            mc.player.setXRot(pendingSavedPitch);
-            sendRotPacket(mc, pendingSavedYaw, pendingSavedPitch);
-            if (freeLookActive) {
-                KeyMapping.click(InputConstants.getKey("key.keyboard.v"));
-                freeLookActive = false;
-            }
-            restoreAtTick = -1;
-        } else {
-            restoreAtTick = currentTick + speedTicks;
-        }
+    private static float lerpAngle(float from, float to, float t) {
+        float delta = wrapDegrees(to - from);
+        return from + delta * t;
+    }
 
-        return true;
+    private static float wrapDegrees(float angle) {
+        angle %= 360f;
+        if (angle >= 180f) angle -= 360f;
+        if (angle < -180f) angle += 360f;
+        return angle;
     }
 
     private static boolean isHoldingSword(Minecraft mc) {
@@ -159,48 +223,29 @@ public class AimHelper {
     }
 
     /**
-     * Ближайшая точка AABB (clamp) к направлению взгляда.
+     * Closest angle только по X (горизонтально).
+     * Берём ближайшую точку AABB по X/Z к глазу игрока (clamp), yaw на неё.
+     * Pitch не меняем.
      */
-    private static float[] rotationsToClosestPoint(Minecraft mc, Entity target) {
+    private static float[] rotationsToClosestX(Minecraft mc, Entity target) {
         AABB box = originalBoxes.get(target);
-        if (box == null) {
-            target.getBoundingBox();
-            box = originalBoxes.get(target);
-        }
+        if (box == null) { target.getBoundingBox(); box = originalBoxes.get(target); }
         if (box == null) box = target.getBoundingBox();
 
         Vec3 eye = mc.player.getEyePosition();
-        Vec3 look = mc.player.getViewVector(1.0f);
+        double cx = Math.clamp(eye.x, box.minX, box.maxX);
+        double cz = Math.clamp(eye.z, box.minZ, box.maxZ);
 
-        // Пересечение луча с AABB (ближайшая точка попадания), иначе — clamp к центру
-        Vec3 hit = box.clip(eye, new Vec3(
-            eye.x + look.x * range * 2,
-            eye.y + look.y * range * 2,
-            eye.z + look.z * range * 2
-        )).orElse(null);
-
-        // Если не попали — берём ближайшую точку AABB к направлению
-        Vec3 point;
-        if (hit != null) {
-            point = hit;
-        } else {
-            double dx = target.getX() - eye.x;
-            double dy = target.getEyeY() - eye.y;
-            double dz = target.getZ() - eye.z;
-            point = new Vec3(
-                Math.clamp(eye.x + dx, box.minX, box.maxX),
-                Math.clamp(eye.y + dy, box.minY, box.maxY),
-                Math.clamp(eye.z + dz, box.minZ, box.maxZ)
-            );
-        }
-
-        double dx = point.x - eye.x;
-        double dy = point.y - eye.y;
-        double dz = point.z - eye.z;
+        double dx = cx - eye.x;
+        double dz = cz - eye.z;
         double horiz = Math.sqrt(dx * dx + dz * dz);
 
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float pitch = (float) -Math.toDegrees(Math.atan2(dy, horiz));
-        return new float[]{yaw, pitch};
+        float yaw;
+        if (horiz < 1e-6) {
+            yaw = mc.player.getYRot();
+        } else {
+            yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        }
+        return new float[]{yaw, mc.player.getXRot()};
     }
 }
