@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.ShapeRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -13,6 +13,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 
 import java.lang.reflect.Method;
@@ -46,7 +48,7 @@ public class EspRenderer {
 
                 if (friend) {
                     AABB box = p.getBoundingBox();
-                    LevelRenderer.renderLineBox(matrices, lineVc, box, 0f, 1f, 0f, 1f);
+                    drawLineBox(matrices, lineVc, box, 0f, 1f, 0f, 1f);
                     drawFilledBox(matrices, fillVc, box, 0f, 1f, 0f, 0.2f);
 
                     Vec3 top = p.position().add(0, p.getBbHeight() + 0.3, 0);
@@ -54,13 +56,33 @@ public class EspRenderer {
                             top.x - 0.1, top.y, top.z - 0.1,
                             top.x + 0.1, top.y + 0.2, top.z + 0.1
                     );
-                    LevelRenderer.renderLineBox(matrices, lineVc, marker, 0f, 1f, 0f, 1f);
+                    drawLineBox(matrices, lineVc, marker, 0f, 1f, 0f, 1f);
                 }
             }
 
             invokeEndBatch(bufferSource);
         });
     }
+
+    private static void drawLineBox(PoseStack matrices, VertexConsumer vc, AABB box,
+                                    float r, float g, float b, float a) {
+        VoxelShape shape = Shapes.create(box);
+        int color = ((int) (a * 255) << 24) | ((int) (r * 255) << 16)
+                | ((int) (g * 255) << 8) | (int) (b * 255);
+        ShapeRenderer.renderShape(matrices, vc, shape, 0, 0, 0, color, 1.0f);
+    }
+
+    private static void drawFilledBox(PoseStack matrices, VertexConsumer vc,
+                                      AABB box, float r, float g, float b, float a) {
+        ShapeRenderer.addChainedFilledBoxVertices(
+                matrices, vc,
+                (float) box.minX, (float) box.minY, (float) box.minZ,
+                (float) box.maxX, (float) box.maxY, (float) box.maxZ,
+                r, g, b, a
+        );
+    }
+
+    // ====== безопасные вызовы рендер-контекста (26.3) ======
 
     private static PoseStack invokePoseStack(Object ctx) {
         for (String name : new String[]{"poseStack", "matrixStack", "getPoseStack", "getMatrixStack"}) {
@@ -117,29 +139,7 @@ public class EspRenderer {
         return null;
     }
 
-    private static void drawFilledBox(PoseStack matrices, VertexConsumer vc,
-                                      AABB box, float r, float g, float b, float a) {
-        Matrix4f m = matrices.last().pose();
-        float minX = (float) box.minX, minY = (float) box.minY, minZ = (float) box.minZ;
-        float maxX = (float) box.maxX, maxY = (float) box.maxY, maxZ = (float) box.maxZ;
-
-        quad(vc, m, minX, minY, minZ, maxX, minY, minZ, maxX, maxY, minZ, minX, maxY, minZ, r, g, b, a);
-        quad(vc, m, minX, minY, maxZ, maxX, minY, maxZ, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
-        quad(vc, m, minX, minY, minZ, minX, minY, maxZ, minX, maxY, maxZ, minX, maxY, minZ, r, g, b, a);
-        quad(vc, m, maxX, minY, minZ, maxX, minY, maxZ, maxX, maxY, maxZ, maxX, maxY, minZ, r, g, b, a);
-        quad(vc, m, minX, minY, minZ, maxX, minY, minZ, maxX, minY, maxZ, minX, minY, maxZ, r, g, b, a);
-        quad(vc, m, minX, maxY, minZ, maxX, maxY, minZ, maxX, maxY, maxZ, minX, maxY, maxZ, r, g, b, a);
-    }
-
-    private static void quad(VertexConsumer vc, Matrix4f m,
-                             float x1, float y1, float z1, float x2, float y2, float z2,
-                             float x3, float y3, float z3, float x4, float y4, float z4,
-                             float r, float g, float b, float a) {
-        vc.addVertex(m, x1, y1, z1).setColor(r, g, b, a);
-        vc.addVertex(m, x2, y2, z2).setColor(r, g, b, a);
-        vc.addVertex(m, x3, y3, z3).setColor(r, g, b, a);
-        vc.addVertex(m, x4, y4, z4).setColor(r, g, b, a);
-    }
+    // ====== текст и броня (без изменений) ======
 
     private static String buildEspText(Player p, boolean friend) {
         String name = p.getName().getString();
