@@ -2,6 +2,8 @@ package com.example.client;
 
 import com.example.client.config.PveBotConfig;
 import com.example.client.pve.PveBotManager;
+import com.example.client.pvp.AimHelper;
+import com.example.client.pvp.PacketLogger;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -10,13 +12,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 public class TemplateModClient implements ClientModInitializer {
-    
+
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (PveBotManager.isRunning) {
-                PveBotManager.tick();
-            }
+            if (PveBotManager.isRunning) PveBotManager.tick();
+            AimHelper.tick();
         });
 
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !handleCommand(message));
@@ -32,16 +33,65 @@ public class TemplateModClient implements ClientModInitializer {
 
     private static boolean handleCommand(String msg) {
         msg = msg.trim();
-        if (msg.startsWith("/")) msg = msg.substring(1); 
-        
+        if (msg.startsWith("/")) msg = msg.substring(1);
         Minecraft mc = Minecraft.getInstance();
-        
+
+        // === AIM ===
+        if (msg.equals("aim")) {
+            AimHelper.enabled = !AimHelper.enabled;
+            if (mc.player != null) {
+                mc.player.sendSystemMessage(Component.literal(
+                    "§a[AIM] " + (AimHelper.enabled ? "ON" : "OFF")
+                    + " §7(speed=" + AimHelper.speedTicks + ", range=" + AimHelper.range + ")"));
+            }
+            return true;
+        }
+        if (msg.startsWith("aim speed ")) {
+            try {
+                int v = Integer.parseInt(msg.substring(10).trim());
+                if (v == 0 || v == 1) {
+                    AimHelper.speedTicks = v;
+                    if (mc.player != null) mc.player.sendSystemMessage(
+                        Component.literal("§a[AIM] speed = " + v));
+                } else {
+                    if (mc.player != null) mc.player.sendSystemMessage(
+                        Component.literal("§c[AIM] speed только 0 или 1"));
+                }
+            } catch (NumberFormatException e) {
+                if (mc.player != null) mc.player.sendSystemMessage(
+                    Component.literal("§c[AIM] Формат: aim speed <0|1>"));
+            }
+            return true;
+        }
+        if (msg.startsWith("aim range ")) {
+            try {
+                double v = Double.parseDouble(msg.substring(10).trim());
+                if (v > 0 && v <= 6) {
+                    AimHelper.range = v;
+                    if (mc.player != null) mc.player.sendSystemMessage(
+                        Component.literal("§a[AIM] range = " + v));
+                }
+            } catch (NumberFormatException e) { }
+            return true;
+        }
+
+        // === PACKET LOGGER ===
+        if (msg.equals("log")) {
+            PacketLogger.enabled = !PacketLogger.enabled;
+            if (mc.player != null) mc.player.sendSystemMessage(
+                Component.literal("§a[LOG] " + (PacketLogger.enabled ? "ON" : "OFF")));
+            return true;
+        }
+
+        // === PVE BOT ===
         if (msg.startsWith("sell ")) {
             try {
                 PveBotConfig.sellPrice = Integer.parseInt(msg.substring(5).trim());
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§a[PVE] Цена продажи: " + PveBotConfig.sellPrice));
+                if (mc.player != null) mc.player.sendSystemMessage(
+                    Component.literal("§a[PVE] Цена продажи: " + PveBotConfig.sellPrice));
             } catch (NumberFormatException e) {
-                if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§c[PVE] Неверный формат цены!"));
+                if (mc.player != null) mc.player.sendSystemMessage(
+                    Component.literal("§c[PVE] Неверный формат цены!"));
             }
             return true;
         }
